@@ -223,7 +223,7 @@ function QuickEditBody({
                 item.kind === 'field' ? item.field.type : item.element.type;
               return (
                 <div
-                  key={id}
+                  key={`${id}-${idx}`}
                   className="border-border bg-surface rounded-lg border p-3"
                 >
                   <div className="mb-2 flex items-start justify-between gap-2">

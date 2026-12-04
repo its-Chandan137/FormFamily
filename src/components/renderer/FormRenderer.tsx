@@ -93,7 +93,7 @@ export function FormRenderer({
 
   const renderElement = (
     item: Extract<ResolvedItem, { kind: 'element' }>,
-    index: number,
+    renderKey: string,
   ) => {
     const { element } = item;
     if (!isVisibilityConditionMet(element.visibilityCondition, values))
@@ -110,10 +110,7 @@ export function FormRenderer({
           element.props.alt ?? resolved.settings.companyName ?? 'Logo',
         );
         return (
-          <div
-            key={element.id + index}
-            className={cn('flex justify-start', fullSpan)}
-          >
+          <div key={renderKey} className={cn('flex justify-start', fullSpan)}>
             {src ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={src} alt={alt} className="h-12 w-auto object-contain" />
@@ -127,17 +124,14 @@ export function FormRenderer({
       }
       case 'heading':
         return (
-          <h2
-            key={element.id + index}
-            className={cn('text-xl font-semibold', fullSpan)}
-          >
+          <h2 key={renderKey} className={cn('text-xl font-semibold', fullSpan)}>
             {String(element.props.text ?? resolved.settings.companyName ?? '')}
           </h2>
         );
       case 'richtext':
         return (
           <div
-            key={element.id + index}
+            key={renderKey}
             className={cn(
               'prose prose-sm text-muted-foreground max-w-none',
               fullSpan,
@@ -148,15 +142,10 @@ export function FormRenderer({
           />
         );
       case 'divider':
-        return (
-          <hr
-            key={element.id + index}
-            className={cn('border-border', fullSpan)}
-          />
-        );
+        return <hr key={renderKey} className={cn('border-border', fullSpan)} />;
       case 'section':
         return (
-          <div key={element.id + index} className={cn('pt-2', fullSpan)}>
+          <div key={renderKey} className={cn('pt-2', fullSpan)}>
             <h3 className="text-base font-medium">
               {String(element.props.title ?? '')}
             </h3>
@@ -172,7 +161,10 @@ export function FormRenderer({
     }
   };
 
-  const renderField = (item: Extract<ResolvedItem, { kind: 'field' }>) => {
+  const renderField = (
+    item: Extract<ResolvedItem, { kind: 'field' }>,
+    renderKey: string,
+  ) => {
     const f = item.field;
     if (f.hidden) return null;
     if (!isVisibilityConditionMet(f.visibilityCondition, values)) return null;
@@ -704,7 +696,7 @@ export function FormRenderer({
 
     if (f.type === 'checkbox' || f.type === 'toggle') {
       return (
-        <div key={f.key} className={cn('space-y-1')}>
+        <div key={renderKey} className={cn('space-y-1')}>
           {control}
           {messages}
         </div>
@@ -712,7 +704,7 @@ export function FormRenderer({
     }
 
     return (
-      <div key={f.key} className="space-y-1">
+      <div key={renderKey} className="space-y-1">
         <FieldLabel label={f.label} required={f.required} htmlFor={id} />
         {control}
         {messages}
@@ -779,11 +771,15 @@ export function FormRenderer({
           })(),
         )}
       >
-        {resolved.items.map((item, idx) =>
-          item.kind === 'element'
-            ? renderElement(item, idx)
-            : renderField(item),
-        )}
+        {resolved.items.map((item, idx) => {
+          const renderKey =
+            item.kind === 'element'
+              ? `el-${item.element.id}-${idx}`
+              : `f-${item.field.key}-${idx}`;
+          return item.kind === 'element'
+            ? renderElement(item, renderKey)
+            : renderField(item, renderKey);
+        })}
       </div>
       <Button
         type="submit"
