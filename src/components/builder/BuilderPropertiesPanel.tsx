@@ -285,6 +285,8 @@ function OwnFieldProperties({
   onDuplicate,
   onToggleLock,
   isLocked,
+  steps,
+  onSetStepId,
 }: {
   field: OwnField;
   resolvedItems: ResolvedItem[];
@@ -293,6 +295,8 @@ function OwnFieldProperties({
   onDuplicate: () => void;
   onToggleLock: () => void;
   isLocked: boolean;
+  steps?: FormContent['steps'];
+  onSetStepId?: (stepId: string | undefined) => void;
 }) {
   const hasOptions = [
     'select',
@@ -412,6 +416,24 @@ function OwnFieldProperties({
             placeholder="Add a short hint for people filling this form"
           />
         </div>
+
+        {steps && steps.length > 0 && onSetStepId ? (
+          <div className="space-y-1.5">
+            <Label className="text-sm font-medium text-[#17213D]">Step</Label>
+            <select
+              className="h-11 w-full rounded-xl border border-[#E5E9F2] bg-white px-3 text-sm"
+              value={field.stepId ?? ''}
+              onChange={(e) => onSetStepId(e.target.value || undefined)}
+            >
+              <option value="">Default (first step)</option>
+              {steps.map((st, idx) => (
+                <option key={st.id} value={st.id}>
+                  {idx + 1}. {st.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
 
         <SimpleSection
           title="More options"
@@ -639,12 +661,16 @@ function OwnElementProperties({
   onUpdate,
   onDelete,
   onDuplicate,
+  steps,
+  onSetStepId,
 }: {
   element: LayoutElement;
   resolvedItems: ResolvedItem[];
   onUpdate: (patch: Partial<LayoutElement>, coalesceKey?: string) => void;
   onDelete: () => void;
   onDuplicate: () => void;
+  steps?: FormContent['steps'];
+  onSetStepId?: (stepId: string | undefined) => void;
 }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -759,6 +785,24 @@ function OwnElementProperties({
           <p className="text-sm text-[#75809A]">
             This adds a simple line to separate parts of your form.
           </p>
+        ) : null}
+
+        {steps && steps.length > 0 && onSetStepId ? (
+          <div className="space-y-1.5">
+            <Label className="text-sm font-medium text-[#17213D]">Step</Label>
+            <select
+              className="h-11 w-full rounded-xl border border-[#E5E9F2] bg-white px-3 text-sm"
+              value={element.stepId ?? ''}
+              onChange={(e) => onSetStepId(e.target.value || undefined)}
+            >
+              <option value="">Default (first step)</option>
+              {steps.map((st, idx) => (
+                <option key={st.id} value={st.id}>
+                  {idx + 1}. {st.title}
+                </option>
+              ))}
+            </select>
+          </div>
         ) : null}
 
         <SimpleSection title="More options" description="Advanced settings">
@@ -1050,12 +1094,21 @@ function InheritedProperties({
 function FormSettingsPanel({
   draft,
   onUpdateSettings,
+  onAddStep,
+  onUpdateStep,
+  onRemoveStep,
 }: {
   draft: FormContent;
   onUpdateSettings: (
     patch: Partial<FormContent['settings']>,
     coalesceKey?: string,
   ) => void;
+  onAddStep?: () => void;
+  onUpdateStep?: (
+    stepId: string,
+    patch: { title?: string; description?: string },
+  ) => void;
+  onRemoveStep?: (stepId: string) => void;
 }) {
   const s = draft.settings;
   return (
@@ -1110,6 +1163,63 @@ function FormSettingsPanel({
             placeholder="Submit"
           />
         </div>
+        <SimpleSection
+          title="Steps (multi-step)"
+          description="Define steps to show a stepper"
+        >
+          <div className="space-y-2">
+            {(draft.steps ?? []).length === 0 ? (
+              <p className="text-xs text-[#75809A]">
+                No steps. Add steps to enable multi-step forms.
+              </p>
+            ) : (
+              (draft.steps ?? []).map((step, idx) => (
+                <div
+                  key={step.id}
+                  className="space-y-2 rounded-lg border border-[#E5E9F2] p-2"
+                >
+                  <div className="text-xs font-medium text-[#4B587C]">
+                    Step {idx + 1}
+                  </div>
+                  <Input
+                    className="h-9 text-sm"
+                    value={step.title}
+                    onChange={(e) =>
+                      onUpdateStep?.(step.id, { title: e.target.value })
+                    }
+                    placeholder="Step title"
+                  />
+                  <Input
+                    className="h-9 text-sm"
+                    value={step.description ?? ''}
+                    onChange={(e) =>
+                      onUpdateStep?.(step.id, { description: e.target.value })
+                    }
+                    placeholder="Description (optional)"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-red-600"
+                    onClick={() => onRemoveStep?.(step.id)}
+                  >
+                    Remove step
+                  </Button>
+                </div>
+              ))
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full"
+              onClick={onAddStep}
+            >
+              + Add step
+            </Button>
+          </div>
+        </SimpleSection>
         <SimpleSection
           title="More options"
           description="Layout and success message"
@@ -1196,6 +1306,10 @@ export function BuilderPropertiesPanel({
   onUpdateSettings,
   onClose,
   onDuplicateSelected,
+  onAddStep,
+  onUpdateStep,
+  onRemoveStep,
+  onSetItemStepId,
 }: {
   form: FormRecord;
   draft: FormContent;
@@ -1226,6 +1340,17 @@ export function BuilderPropertiesPanel({
   ) => void;
   onClose: () => void;
   onDuplicateSelected: () => void;
+  onAddStep?: () => void;
+  onUpdateStep?: (
+    stepId: string,
+    patch: { title?: string; description?: string },
+  ) => void;
+  onRemoveStep?: (stepId: string) => void;
+  onSetItemStepId?: (
+    itemId: string,
+    kind: 'field' | 'element',
+    stepId: string | undefined,
+  ) => void;
 }) {
   const isOwn = selectedItem
     ? selectedItem.kind === 'field'
@@ -1251,7 +1376,13 @@ export function BuilderPropertiesPanel({
       </div>
 
       {!selectedItem ? (
-        <FormSettingsPanel draft={draft} onUpdateSettings={onUpdateSettings} />
+        <FormSettingsPanel
+          draft={draft}
+          onUpdateSettings={onUpdateSettings}
+          onAddStep={onAddStep}
+          onUpdateStep={onUpdateStep}
+          onRemoveStep={onRemoveStep}
+        />
       ) : isOwn && selectedItem.kind === 'field' ? (
         <OwnFieldProperties
           field={
@@ -1266,6 +1397,10 @@ export function BuilderPropertiesPanel({
           onDuplicate={onDuplicateSelected}
           onToggleLock={() => onToggleLock(selectedItem.field.key)}
           isLocked={!!draft.locks?.includes(selectedItem.field.key)}
+          steps={draft.steps}
+          onSetStepId={(stepId) =>
+            onSetItemStepId?.(selectedItem.field.key, 'field', stepId)
+          }
         />
       ) : isOwn && selectedItem.kind === 'element' ? (
         <OwnElementProperties
@@ -1279,6 +1414,10 @@ export function BuilderPropertiesPanel({
           }
           onDelete={() => onRemoveOwn(selectedItem.element.id, 'element')}
           onDuplicate={onDuplicateSelected}
+          steps={draft.steps}
+          onSetStepId={(stepId) =>
+            onSetItemStepId?.(selectedItem.element.id, 'element', stepId)
+          }
         />
       ) : (
         <InheritedProperties

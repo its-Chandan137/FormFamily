@@ -871,6 +871,62 @@ export function BuilderEditor({ formId }: { formId: string }) {
     );
   };
 
+  const updateSteps = (steps: FormContent['steps']) => {
+    if (!draft) return;
+    applyEdit({ ...draft, steps });
+  };
+
+  const addStep = () => {
+    if (!draft) return;
+    const steps = draft.steps ?? [];
+    const id = `step_${nanoid(6)}`;
+    const next = clone(draft);
+    next.steps = [...steps, { id, title: `Step ${steps.length + 1}` }];
+    applyEdit(next);
+  };
+
+  const updateStep = (
+    stepId: string,
+    patch: { title?: string; description?: string },
+  ) => {
+    if (!draft) return;
+    const steps = draft.steps ?? [];
+    const next = clone(draft);
+    next.steps = steps.map((s) => (s.id === stepId ? { ...s, ...patch } : s));
+    applyEdit(next);
+  };
+
+  const removeStep = (stepId: string) => {
+    if (!draft) return;
+    const next = clone(draft);
+    next.steps = (next.steps ?? []).filter((s) => s.id !== stepId);
+    // Clear stepId from items that belonged to this step
+    next.ownFields = next.ownFields.map((f) =>
+      f.stepId === stepId ? { ...f, stepId: undefined } : f,
+    );
+    next.elements = next.elements.map((e) =>
+      e.stepId === stepId ? { ...e, stepId: undefined } : e,
+    );
+    applyEdit(next);
+  };
+
+  const setItemStepId = (
+    itemId: string,
+    kind: 'field' | 'element',
+    stepId: string | undefined,
+  ) => {
+    if (!draft) return;
+    const next = clone(draft);
+    if (kind === 'field') {
+      const idx = next.ownFields.findIndex((f) => f.key === itemId);
+      if (idx !== -1) next.ownFields[idx] = { ...next.ownFields[idx], stepId };
+    } else {
+      const idx = next.elements.findIndex((e) => e.id === itemId);
+      if (idx !== -1) next.elements[idx] = { ...next.elements[idx], stepId };
+    }
+    applyEdit(next);
+  };
+
   const selectedItem =
     resolved?.items.find((i) => getItemId(i) === builder.selectedItemId) ??
     null;
@@ -1347,6 +1403,10 @@ export function BuilderEditor({ formId }: { formId: string }) {
                 onUpdateSettings={updateSettings}
                 onClose={() => selectItem(null)}
                 onDuplicateSelected={onDuplicateSelected}
+                onAddStep={addStep}
+                onUpdateStep={updateStep}
+                onRemoveStep={removeStep}
+                onSetItemStepId={setItemStepId}
               />
             </div>
           </div>
@@ -1392,6 +1452,10 @@ export function BuilderEditor({ formId }: { formId: string }) {
                 setPropertiesSheetOpen(false);
               }}
               onDuplicateSelected={onDuplicateSelected}
+              onAddStep={addStep}
+              onUpdateStep={updateStep}
+              onRemoveStep={removeStep}
+              onSetItemStepId={setItemStepId}
             />
           </div>
         </SheetContent>
