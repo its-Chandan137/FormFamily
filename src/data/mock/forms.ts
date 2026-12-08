@@ -17,8 +17,19 @@ function el(
   type: LayoutElement['type'],
   props: Record<string, unknown>,
   insertAfter: string | null,
+  opts?: {
+    stepId?: string;
+    visibilityCondition?: LayoutElement['visibilityCondition'];
+  },
 ): LayoutElement {
-  return { id, type, props, insertAfter };
+  return {
+    id,
+    type,
+    props,
+    insertAfter,
+    stepId: opts?.stepId,
+    visibilityCondition: opts?.visibilityCondition,
+  };
 }
 
 function field(
@@ -38,7 +49,10 @@ function field(
     placeholder: opts.placeholder,
     helpText: opts.helpText,
     options: opts.options,
-    validation: undefined,
+    optionLayout: opts.optionLayout,
+    validation: opts.validation,
+    visibilityCondition: opts.visibilityCondition,
+    stepId: opts.stepId,
   };
 }
 
@@ -1117,6 +1131,217 @@ const qaV1: FormVersion = {
   publishedAt: iso('2026-10-22T10:00:00Z'),
 };
 
+const gratitudeSteps = [
+  {
+    id: 'step_parent1',
+    title: 'Parent 1',
+    description: 'Primary parent/guardian information',
+  },
+  {
+    id: 'step_parent2',
+    title: 'Parent 2',
+    description: 'Second parent/guardian (if applicable)',
+  },
+  { id: 'step_student', title: 'Student', description: 'Student information' },
+  {
+    id: 'step_files',
+    title: 'File Upload',
+    description: 'Upload required documents',
+  },
+  {
+    id: 'step_auth',
+    title: 'Authorization',
+    description: 'Authorizations and signatures',
+  },
+  { id: 'step_complete', title: 'Complete', description: 'Review and submit' },
+];
+
+const gLogo = el(
+  'g_logo',
+  'logo',
+  { src: '', alt: 'Gratitude Initiative' },
+  START_ANCHOR,
+);
+const gHeading = el(
+  'g_heading',
+  'heading',
+  { text: 'Gratitude Initiative Programs Application' },
+  'g_logo',
+  { stepId: 'step_parent1' },
+);
+const gIntro = el(
+  'g_intro',
+  'richtext',
+  {
+    html: '<p>Please complete this application step by step. Fields marked with * are required.</p>',
+  },
+  'g_heading',
+  { stepId: 'step_parent1' },
+);
+
+const gratitudeDraft: FormContent = {
+  settings: {
+    companyName: 'Gratitude Initiative',
+    title: 'Application for Gratitude Initiative Programs',
+    submitLabel: 'Continue',
+    successMessage: 'Application submitted successfully.',
+    formWidth: 'wide',
+  },
+  steps: gratitudeSteps,
+  ownFields: [
+    field(
+      'who_completing',
+      'Who is completing this form?',
+      'radio',
+      'g_intro',
+      {
+        required: true,
+        options: ['Parent/Guardian', 'Student', 'Other'],
+        stepId: 'step_parent1',
+      },
+    ),
+    field(
+      'who_completing_other',
+      'Please specify (who is completing)',
+      'text',
+      'who_completing',
+      {
+        required: false,
+        stepId: 'step_parent1',
+        visibilityCondition: {
+          fieldKey: 'who_completing',
+          operator: 'equals',
+          value: 'Other',
+        },
+      },
+    ),
+    field(
+      'p1_first_name',
+      'Parent/Guardian 1 - First Name',
+      'text',
+      'who_completing_other',
+      {
+        required: true,
+        stepId: 'step_parent1',
+      },
+    ),
+    field(
+      'p1_last_name',
+      'Parent/Guardian 1 - Last Name',
+      'text',
+      'p1_first_name',
+      {
+        required: true,
+        stepId: 'step_parent1',
+      },
+    ),
+    field('p1_email', 'Parent/Guardian 1 - Email', 'email', 'p1_last_name', {
+      required: true,
+      stepId: 'step_parent1',
+    }),
+    field('p1_phone', 'Parent/Guardian 1 - Phone', 'phone', 'p1_email', {
+      required: true,
+      stepId: 'step_parent1',
+    }),
+    field(
+      'p1_le_option',
+      'Service member circumstance (select one)',
+      'radio',
+      'p1_phone',
+      {
+        required: true,
+        options: ['Line of Duty Death (LODD)', 'Seriously Injured'],
+        stepId: 'step_parent1',
+      },
+    ),
+    field(
+      'lodd_details',
+      'Details about Line of Duty Death (LODD)',
+      'textarea',
+      'p1_le_option',
+      {
+        required: false,
+        stepId: 'step_parent1',
+        helpText: 'Provide relevant details.',
+        visibilityCondition: {
+          fieldKey: 'p1_le_option',
+          operator: 'equals',
+          value: 'Line of Duty Death (LODD)',
+        },
+      },
+    ),
+    field(
+      'injured_details',
+      'Details about Serious Injury',
+      'textarea',
+      'lodd_details',
+      {
+        required: false,
+        stepId: 'step_parent1',
+        helpText: 'Provide relevant details.',
+        visibilityCondition: {
+          fieldKey: 'p1_le_option',
+          operator: 'equals',
+          value: 'Seriously Injured',
+        },
+      },
+    ),
+    field(
+      'p2_note',
+      'Parent 2 information will be collected in this step (demo placeholder).',
+      'textarea',
+      null,
+      {
+        required: false,
+        stepId: 'step_parent2',
+      },
+    ),
+    field(
+      'student_note',
+      'Student information will be collected in this step (demo placeholder).',
+      'textarea',
+      null,
+      {
+        required: false,
+        stepId: 'step_student',
+      },
+    ),
+    field(
+      'files_note',
+      'File upload fields will be added here (demo placeholder).',
+      'textarea',
+      null,
+      {
+        required: false,
+        stepId: 'step_files',
+      },
+    ),
+    field(
+      'auth_note',
+      'Authorization/signature fields will be added here (demo placeholder).',
+      'textarea',
+      null,
+      {
+        required: false,
+        stepId: 'step_auth',
+      },
+    ),
+    field(
+      'complete_note',
+      'Review your answers and submit (demo placeholder).',
+      'textarea',
+      null,
+      {
+        required: false,
+        stepId: 'step_complete',
+      },
+    ),
+  ],
+  elements: [gLogo, gHeading, gIntro],
+  overrides: {},
+  locks: [],
+};
+
 export const mockForms: FormRecord[] = [
   {
     id: 'form_frontend',
@@ -1177,5 +1402,17 @@ export const mockForms: FormRecord[] = [
     draft: internshipDraft,
     createdAt: iso('2026-11-10T09:00:00Z'),
     updatedAt: iso('2026-11-10T09:00:00Z'),
+  },
+  {
+    id: 'form_gratitude',
+    orgId: 'org_1',
+    parentFormId: null,
+    name: 'Gratitude Initiative Application',
+    slug: 'gratitude-initiative-application',
+    publishedVersionId: null,
+    versions: [],
+    draft: gratitudeDraft,
+    createdAt: iso('2026-12-08T09:00:00Z'),
+    updatedAt: iso('2026-12-08T09:00:00Z'),
   },
 ];

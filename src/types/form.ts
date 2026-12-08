@@ -15,6 +15,14 @@ export interface LayoutElement {
   /** `null` = end of form, `START_ANCHOR` ('__start__') = top */
   insertAfter: string | null;
   visibilityCondition?: VisibilityCondition;
+  /** Optional step id when form uses multi-step layout. */
+  stepId?: string;
+}
+
+export interface FormStep {
+  id: string;
+  title: string;
+  description?: string;
 }
 
 export interface FormSettings {
@@ -46,6 +54,8 @@ export interface FormContent {
   positionOverrides?: Record<string, string | null>;
   /** Child prop overrides for inherited layout elements, keyed by element id. */
   elementOverrides?: Record<string, { props?: Record<string, unknown> }>;
+  /** Optional multi-step configuration. If absent, form is single-step. */
+  steps?: FormStep[];
 }
 
 export type VersionStatus = 'draft' | 'published';
@@ -63,6 +73,7 @@ export interface ResolvedForm {
   formId: string;
   settings: FormSettings;
   items: ResolvedItem[];
+  steps?: FormStep[];
 }
 
 export interface Form {
