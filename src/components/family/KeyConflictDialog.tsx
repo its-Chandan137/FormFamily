@@ -39,7 +39,7 @@ export function KeyConflictDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <AlertTriangle className="size-4 text-amber-600" aria-hidden />
-            Resolve key conflicts before publishing
+            Key conflicts detected
           </DialogTitle>
           <DialogDescription>
             Some child forms already have their own field with the same key as a

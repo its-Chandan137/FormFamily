@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useDraggable } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
-import { ChevronDown, GripVertical, Search } from 'lucide-react';
+import { ChevronDown, Plus, Search, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { FieldTypeIcon } from '@/components/shared/FieldTypeIcon';
 
@@ -19,6 +19,7 @@ export interface PaletteItemDef {
 interface CategoryDef {
   id: string;
   title: string;
+  description: string;
   items: PaletteItemDef[];
 }
 
@@ -43,10 +44,10 @@ function DraggablePaletteItem({
       ref={setNodeRef}
       style={style}
       className={cn(
-        'group dark:border-border dark:bg-card flex h-[40px] items-center gap-2 rounded-lg border border-[#E5E9F2] bg-white px-2.5 text-left transition-all',
+        'group dark:border-border dark:bg-card flex w-full items-center gap-3 rounded-xl border border-[#E5E9F2] bg-white px-3 py-2.5 text-left transition-all',
         disabled
           ? 'cursor-not-allowed opacity-45'
-          : 'dark:hover:bg-accent/30 cursor-grab hover:border-[#C7CDFB] hover:bg-[#F7F8FF] active:cursor-grabbing',
+          : 'dark:hover:bg-accent/30 cursor-grab hover:border-[#B9AFFF] hover:bg-[#F7F6FF] hover:shadow-sm active:cursor-grabbing',
         isDragging && 'opacity-40',
       )}
       {...listeners}
@@ -54,7 +55,9 @@ function DraggablePaletteItem({
       role="button"
       tabIndex={disabled ? -1 : 0}
       aria-label={
-        disabled ? `${item.label}, already added` : `Add ${item.label}`
+        disabled
+          ? `${item.label}, already added`
+          : `Drag ${item.label} to canvas or click to add`
       }
       aria-disabled={disabled}
       onClick={() => {
@@ -68,104 +71,119 @@ function DraggablePaletteItem({
         }
       }}
     >
-      <span className="dark:text-muted-foreground text-[#75809A]">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#F1EEFF] text-[#5945F5]">
         <FieldTypeIcon type={item.type} className="size-4" />
       </span>
-      <span className="dark:text-foreground min-w-0 flex-1 truncate text-[13px] font-medium text-[#17213D]">
-        {item.label}
+      <span className="min-w-0 flex-1">
+        <span className="dark:text-foreground block truncate text-[13px] font-medium text-[#17213D]">
+          {item.label}
+        </span>
+        <span className="block text-[11px] text-[#75809A]">
+          {disabled ? 'Already added' : 'Click to add'}
+        </span>
       </span>
-      <GripVertical
-        className="size-3.5 shrink-0 text-[#A3ADC2] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+      <span
+        className={cn(
+          'flex size-7 shrink-0 items-center justify-center rounded-md border border-transparent text-[#75809A] transition-all',
+          !disabled &&
+            'group-hover:border-[#D7D0FF] group-hover:bg-white group-hover:text-[#5945F5]',
+        )}
         aria-hidden
-      />
+      >
+        <Plus className="size-4" />
+      </span>
     </div>
   );
 }
 
-const BASIC_TYPES = new Set([
+const FRIENDLY_LABELS: Record<string, string> = {
+  text: 'Short answer',
+  textarea: 'Long answer',
+  email: 'Email address',
+  phone: 'Phone number',
+  number: 'Number',
+  currency: 'Money amount',
+  date: 'Date',
+  time: 'Time',
+  datetime: 'Date & time',
+  daterange: 'Date range',
+  select: 'Dropdown',
+  multiselect: 'Multi-select',
+  radio: 'Single choice',
+  checkbox: 'Checkbox',
+  checkbox_group: 'Multiple choices',
+  toggle: 'Yes / No switch',
+  rating: 'Star rating',
+  slider: 'Slider',
+  likert: 'Opinion scale',
+  file: 'File upload',
+  file_multiple: 'Multiple files',
+  signature: 'Signature',
+  address_group: 'Address',
+  name_group: 'Full name',
+  repeater: 'Repeatable group',
+  hidden: 'Hidden field',
+  section: 'Section',
+  logo: 'Logo',
+  heading: 'Heading',
+  richtext: 'Text block',
+  divider: 'Divider line',
+};
+
+const COMMON_TYPES = new Set([
   'text',
   'textarea',
-  'number',
   'email',
   'phone',
+  'number',
+  'date',
+  'select',
+  'radio',
+  'checkbox',
+  'file',
+]);
+
+const CHOICE_TYPES = new Set([
   'select',
   'multiselect',
-  'date',
-  'time',
-  'checkbox',
   'radio',
-  'toggle',
-  'currency',
-  'datetime',
-  'daterange',
+  'checkbox',
   'checkbox_group',
+  'toggle',
+  'rating',
+  'slider',
   'likert',
 ]);
 
-const ADVANCED_TYPES = new Set([
-  'file',
-  'file_multiple',
+const CONTACT_TYPES = new Set([
+  'email',
+  'phone',
   'address_group',
   'name_group',
-  'rating',
-  'slider',
-  'signature',
-  'hidden',
-  'repeater',
 ]);
 
 const LAYOUT_TYPES = new Set([
   'section',
-  'logo',
   'heading',
   'richtext',
   'divider',
+  'logo',
 ]);
 
-const LABEL_OVERRIDES: Record<string, string> = {
-  text: 'Text Input',
-  textarea: 'Text Area',
-  number: 'Number',
-  email: 'Email',
-  phone: 'Phone',
-  select: 'Select',
-  multiselect: 'Multi Select',
-  date: 'Date Picker',
-  time: 'Time Picker',
-  checkbox: 'Checkbox',
-  radio: 'Radio Button',
-  toggle: 'Toggle Switch',
-  file: 'File Upload',
-  file_multiple: 'Multiple File Upload',
-  address_group: 'Address',
-  name_group: 'Name Group',
-  rating: 'Rating',
-  slider: 'Slider',
-  signature: 'Signature',
-  hidden: 'Hidden Field',
-  section: 'Section',
-  logo: 'Logo',
-  heading: 'Heading',
-  richtext: 'Rich Text',
-  divider: 'Divider',
-  currency: 'Currency',
-  datetime: 'Date & Time',
-  daterange: 'Date Range',
-  checkbox_group: 'Checkbox Group',
-  likert: 'Likert Scale',
-  repeater: 'Repeater',
-};
-
 function categorize(items: PaletteItemDef[]): CategoryDef[] {
-  const basic: PaletteItemDef[] = [];
-  const advanced: PaletteItemDef[] = [];
+  const common: PaletteItemDef[] = [];
+  const contact: PaletteItemDef[] = [];
+  const choices: PaletteItemDef[] = [];
+  const more: PaletteItemDef[] = [];
   const layout: PaletteItemDef[] = [];
   const presets: PaletteItemDef[] = [];
 
   for (const item of items) {
     const normalized: PaletteItemDef = {
       ...item,
-      label: LABEL_OVERRIDES[item.type] ?? item.label,
+      label: item.preset
+        ? item.label
+        : (FRIENDLY_LABELS[item.type] ?? item.label),
     };
     if (item.preset) {
       presets.push(normalized);
@@ -175,26 +193,80 @@ function categorize(items: PaletteItemDef[]): CategoryDef[] {
       layout.push(normalized);
       continue;
     }
-    if (ADVANCED_TYPES.has(item.type)) {
-      advanced.push(normalized);
+    if (CONTACT_TYPES.has(item.type)) {
+      contact.push(normalized);
       continue;
     }
-    if (BASIC_TYPES.has(item.type)) {
-      basic.push(normalized);
+    if (CHOICE_TYPES.has(item.type)) {
+      choices.push(normalized);
       continue;
     }
-    basic.push(normalized);
+    if (COMMON_TYPES.has(item.type)) {
+      common.push(normalized);
+      continue;
+    }
+    more.push(normalized);
   }
 
+  // avoid duplicates across common/choices/contact: keep first seen category
+  const seen = new Set<string>();
+  const dedupe = (list: PaletteItemDef[]) =>
+    list.filter((i) => {
+      const k = `${i.kind}:${i.key ?? i.type}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+
   const cats: CategoryDef[] = [];
-  if (basic.length)
-    cats.push({ id: 'basic', title: 'Basic Fields', items: basic });
-  if (advanced.length)
-    cats.push({ id: 'advanced', title: 'Advanced Fields', items: advanced });
-  if (layout.length)
-    cats.push({ id: 'layout', title: 'Layout Elements', items: layout });
-  if (presets.length)
-    cats.push({ id: 'presets', title: 'Preset Fields', items: presets });
+  const commonD = dedupe(common);
+  if (commonD.length)
+    cats.push({
+      id: 'common',
+      title: 'Common questions',
+      description: 'Most used fields to get started quickly.',
+      items: commonD,
+    });
+  const contactD = dedupe(contact);
+  if (contactD.length)
+    cats.push({
+      id: 'contact',
+      title: 'Contact info',
+      description: 'Collect how to reach people.',
+      items: contactD,
+    });
+  const choicesD = dedupe(choices);
+  if (choicesD.length)
+    cats.push({
+      id: 'choices',
+      title: 'Choices',
+      description: 'Let people pick from options.',
+      items: choicesD,
+    });
+  const layoutD = dedupe(layout);
+  if (layoutD.length)
+    cats.push({
+      id: 'layout',
+      title: 'Text & layout',
+      description: 'Add headings, sections, and instructions.',
+      items: layoutD,
+    });
+  const moreD = dedupe(more);
+  if (moreD.length)
+    cats.push({
+      id: 'more',
+      title: 'More fields',
+      description: 'Extra field types for special cases.',
+      items: moreD,
+    });
+  const presetsD = dedupe(presets);
+  if (presetsD.length)
+    cats.push({
+      id: 'presets',
+      title: 'Ready-made fields',
+      description: 'Preconfigured fields you can reuse.',
+      items: presetsD,
+    });
   return cats;
 }
 
@@ -208,7 +280,7 @@ export function BuilderPalette({
   onAdd: (item: PaletteItemDef) => void;
 }) {
   const [query, setQuery] = useState('');
-  const [openCategory, setOpenCategory] = useState<string>('basic');
+  const [openCategory, setOpenCategory] = useState<string>('common');
 
   const categories = useMemo(() => categorize(items), [items]);
   const filtered = useMemo(() => {
@@ -230,57 +302,71 @@ export function BuilderPalette({
   return (
     <aside className="dark:border-border dark:bg-card flex h-full min-h-0 flex-col rounded-xl border border-[#E5E9F2] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
       <div className="dark:border-border border-b border-[#E5E9F2] px-4 py-4">
-        <h2 className="dark:text-foreground text-[15px] font-semibold text-[#17213D]">
-          Form Elements
-        </h2>
+        <div className="flex items-center gap-2">
+          <div className="flex size-8 items-center justify-center rounded-lg bg-[#F1EEFF] text-[#5945F5]">
+            <Sparkles className="size-4" />
+          </div>
+          <div>
+            <h2 className="dark:text-foreground text-[15px] font-semibold text-[#17213D]">
+              Add to your form
+            </h2>
+            <p className="text-xs text-[#75809A]">Click or drag any item</p>
+          </div>
+        </div>
         <div className="relative mt-3">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#75809A]" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search fields..."
+            placeholder="Search for a field..."
             className="dark:border-border dark:bg-background dark:text-foreground h-10 w-full rounded-lg border border-[#E5E9F2] bg-[#FBFCFE] pr-3 pl-9 text-sm text-[#17213D] outline-none placeholder:text-[#94A0B8] focus:border-[#5945F5] focus:ring-2 focus:ring-[#5945F5]/15"
           />
         </div>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2">
         {filtered.length === 0 ? (
-          <p className="px-4 py-4 text-sm text-[#75809A]">
-            No fields match your search.
+          <p className="px-2 py-4 text-sm text-[#75809A]">
+            No fields match your search. Try a different word.
           </p>
         ) : (
-          <>
+          <div className="space-y-1">
             {filtered.map((category) => {
-              const isOpen = category.id === activeCategory;
+              const isOpen = query.trim()
+                ? true
+                : category.id === activeCategory;
               return (
-                <div
-                  key={category.id}
-                  className={cn('flex min-h-0 flex-col', isOpen && 'flex-1')}
-                >
+                <div key={category.id} className="rounded-lg">
                   <button
                     type="button"
                     className={cn(
-                      'dark:border-border flex w-full items-center justify-between border-b border-[#E5E9F2] px-4 py-3 text-left transition-colors',
-                      isOpen
-                        ? 'dark:bg-accent/20 bg-[#F7F8FF]'
-                        : 'dark:hover:bg-accent/10 hover:bg-slate-50',
+                      'dark:hover:bg-accent/10 flex w-full items-center justify-between rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-slate-50',
+                      isOpen && 'bg-[#FBFAFF]',
                     )}
-                    onClick={() => setOpenCategory(category.id)}
+                    onClick={() =>
+                      setOpenCategory((cur) =>
+                        cur === category.id ? '' : category.id,
+                      )
+                    }
                     aria-expanded={isOpen}
                   >
-                    <span className="dark:text-muted-foreground text-[12px] font-semibold tracking-wide text-[#4B587C] uppercase">
-                      {category.title}
+                    <span className="min-w-0">
+                      <span className="dark:text-foreground block text-[13px] font-semibold text-[#17213D]">
+                        {category.title}
+                      </span>
+                      <span className="block text-[11px] text-[#75809A]">
+                        {category.description}
+                      </span>
                     </span>
                     <ChevronDown
                       className={cn(
-                        'size-4 text-[#75809A] transition-transform',
+                        'size-4 shrink-0 text-[#75809A] transition-transform',
                         !isOpen && '-rotate-90',
                       )}
                     />
                   </button>
                   {isOpen ? (
-                    <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-3 py-3">
+                    <div className="space-y-1.5 px-1 pt-1 pb-2">
                       {category.items.map((item) => {
                         const disabled =
                           item.kind === 'field' &&
@@ -300,7 +386,7 @@ export function BuilderPalette({
                 </div>
               );
             })}
-          </>
+          </div>
         )}
       </div>
     </aside>

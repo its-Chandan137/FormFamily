@@ -8,13 +8,12 @@ import {
   ChevronDown,
   Copy,
   GripVertical,
-  Link as LinkIcon,
   Lock,
   Maximize2,
   Minimize2,
-  MoreHorizontal,
   Plus,
   Redo2,
+  Sparkles,
   Trash2,
   Undo2,
 } from 'lucide-react';
@@ -70,7 +69,7 @@ function FieldPreview({ item }: { item: ResolvedItem }) {
         <div
           className="prose prose-sm dark:text-muted-foreground max-w-none text-[#4B587C]"
           dangerouslySetInnerHTML={{
-            __html: String(el.props.html ?? '<p>Rich text</p>'),
+            __html: String(el.props.html ?? '<p>Add some text...</p>'),
           }}
         />
       );
@@ -96,19 +95,19 @@ function FieldPreview({ item }: { item: ResolvedItem }) {
 
   const f = item.field;
   const common =
-    'h-10 w-full rounded-lg border border-[#E5E9F2] bg-[#FBFCFE] px-3 text-sm text-[#94A0B8] dark:border-border dark:bg-background';
+    'h-11 w-full rounded-xl border border-[#E5E9F2] bg-[#FBFCFE] px-3 text-sm text-[#94A0B8] dark:border-border dark:bg-background';
   switch (f.type) {
     case 'textarea':
       return (
-        <div className="dark:border-border dark:bg-background h-24 w-full rounded-lg border border-[#E5E9F2] bg-[#FBFCFE] px-3 py-2 text-sm text-[#94A0B8]">
-          {f.placeholder || 'Enter text...'}
+        <div className="dark:border-border dark:bg-background h-24 w-full rounded-xl border border-[#E5E9F2] bg-[#FBFCFE] px-3 py-2 text-sm text-[#94A0B8]">
+          {f.placeholder || 'Type your answer here...'}
         </div>
       );
     case 'select':
     case 'multiselect':
       return (
         <div className={cn(common, 'flex items-center justify-between')}>
-          <span>{f.placeholder || 'Select...'}</span>
+          <span>{f.placeholder || 'Choose an option...'}</span>
           <ChevronDown className="size-4" />
         </div>
       );
@@ -151,11 +150,11 @@ function FieldPreview({ item }: { item: ResolvedItem }) {
     case 'file':
     case 'file_multiple':
       return (
-        <div className="dark:border-border dark:bg-background flex flex-col items-center justify-center rounded-lg border border-dashed border-[#C9D2E3] bg-[#FBFCFE] px-4 py-6 text-center text-sm text-[#75809A]">
+        <div className="dark:border-border dark:bg-background flex flex-col items-center justify-center rounded-xl border border-dashed border-[#C9D2E3] bg-[#FBFCFE] px-4 py-6 text-center text-sm text-[#75809A]">
           <span className="font-medium text-[#5945F5]">
-            Drag and drop file here
+            Click to upload or drag a file here
           </span>
-          <span>or click to upload</span>
+          <span>PDF, images, or documents</span>
         </div>
       );
     case 'rating':
@@ -178,40 +177,42 @@ function FieldPreview({ item }: { item: ResolvedItem }) {
       );
     case 'signature':
       return (
-        <div className="dark:border-border dark:bg-background h-24 rounded-lg border border-dashed border-[#C9D2E3] bg-[#FBFCFE]" />
+        <div className="dark:border-border dark:bg-background h-24 rounded-xl border border-dashed border-[#C9D2E3] bg-[#FBFCFE]" />
       );
     case 'address_group':
       return (
         <div className="grid gap-2 sm:grid-cols-2">
-          <div className={cn(common, 'sm:col-span-2')} />
-          <div className={common} />
-          <div className={common} />
+          <div className={cn(common, 'flex items-center sm:col-span-2')}>
+            Street address
+          </div>
+          <div className={cn(common, 'flex items-center')}>City</div>
+          <div className={cn(common, 'flex items-center')}>State / ZIP</div>
         </div>
       );
     case 'name_group':
       return (
         <div className="grid gap-2 sm:grid-cols-3">
-          <div className={common} />
-          <div className={common} />
-          <div className={common} />
+          <div className={cn(common, 'flex items-center')}>First name</div>
+          <div className={cn(common, 'flex items-center')}>Middle name</div>
+          <div className={cn(common, 'flex items-center')}>Last name</div>
         </div>
       );
     case 'repeater':
       return (
-        <div className="rounded-lg border border-dashed border-[#C9D2E3] p-3 text-sm text-[#75809A]">
-          Repeater items
+        <div className="rounded-xl border border-dashed border-[#C9D2E3] p-3 text-sm text-[#75809A]">
+          Repeatable items
         </div>
       );
     case 'hidden':
       return (
         <div className="rounded-md bg-slate-100 px-3 py-2 text-xs text-[#75809A]">
-          Hidden field (not visible to users)
+          Hidden from people filling the form
         </div>
       );
     default:
       return (
         <div className={common + ' flex items-center'}>
-          {f.placeholder || `Enter ${f.label.toLowerCase()}`}
+          {f.placeholder || `Type ${f.label.toLowerCase()}...`}
         </div>
       );
   }
@@ -249,7 +250,7 @@ function SortableCanvasItem({
     transition,
   };
   const isSection = item.kind === 'element' && item.element.type === 'section';
-  if (isSection) return null; // sections rendered by wrapper
+  if (isSection) return null;
 
   const label =
     item.kind === 'field' ? item.field.label : resolvedItemLabel(item);
@@ -264,10 +265,10 @@ function SortableCanvasItem({
       ref={setNodeRef}
       style={style}
       className={cn(
-        'group dark:bg-card relative rounded-lg border bg-white px-4 py-3 transition-all',
+        'group dark:bg-card relative rounded-xl border bg-white px-4 py-4 transition-all',
         selected
-          ? 'border-[#5945F5] bg-[#F7F6FF] ring-1 ring-[#5945F5]/20 dark:bg-[#5945F5]/5'
-          : 'border-transparent hover:border-[#DCE3F0]',
+          ? 'border-[#5945F5] bg-[#FBFAFF] ring-2 ring-[#5945F5]/15 dark:bg-[#5945F5]/5'
+          : 'border-[#E8ECF4] hover:border-[#C7CDFB] hover:shadow-sm',
         isDragging && 'opacity-40',
       )}
       onClick={(e) => {
@@ -283,25 +284,26 @@ function SortableCanvasItem({
         }
       }}
       aria-label={`Select ${label}`}
+      data-canvas-item-id={id}
     >
       {!disabled ? (
         <button
           type="button"
-          className="absolute top-1/2 -left-2 -translate-y-1/2 rounded-md border bg-white p-1 text-[#75809A] opacity-0 shadow-sm transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
+          className="absolute top-1/2 -left-3 -translate-y-1/2 rounded-lg border bg-white p-1.5 text-[#75809A] opacity-0 shadow-sm transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
           {...listeners}
           {...attributes}
           aria-label={`Drag ${label}`}
           onClick={(e) => e.stopPropagation()}
         >
-          <GripVertical className="size-3.5" />
+          <GripVertical className="size-4" />
         </button>
       ) : null}
 
       {selected && isOwn ? (
-        <div className="dark:bg-card absolute -top-3 right-3 flex items-center gap-1 rounded-md border border-[#E5E9F2] bg-white p-1 shadow-sm">
+        <div className="dark:bg-card absolute -top-3 right-3 flex items-center gap-1 rounded-lg border border-[#E5E9F2] bg-white p-1 shadow-sm">
           <button
             type="button"
-            className="rounded p-1 text-[#75809A] hover:bg-slate-100 hover:text-[#17213D]"
+            className="rounded-md p-1.5 text-[#75809A] hover:bg-slate-100 hover:text-[#17213D]"
             aria-label="Duplicate field"
             onClick={(e) => {
               e.stopPropagation();
@@ -312,7 +314,7 @@ function SortableCanvasItem({
           </button>
           <button
             type="button"
-            className="rounded p-1 text-[#75809A] hover:bg-red-50 hover:text-red-600"
+            className="rounded-md p-1.5 text-[#75809A] hover:bg-red-50 hover:text-red-600"
             aria-label="Delete field"
             onClick={(e) => {
               e.stopPropagation();
@@ -321,47 +323,43 @@ function SortableCanvasItem({
           >
             <Trash2 className="size-3.5" />
           </button>
-          <button
-            type="button"
-            className="rounded p-1 text-[#75809A] hover:bg-slate-100 hover:text-[#17213D]"
-            aria-label="More options"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <MoreHorizontal className="size-3.5" />
-          </button>
         </div>
       ) : null}
 
       {showLabel ? (
-        <div className="mb-1.5 flex items-center gap-1.5">
-          <span className="dark:text-foreground text-sm font-medium text-[#17213D]">
+        <div className="mb-2 flex flex-wrap items-center gap-1.5">
+          <span className="dark:text-foreground text-sm font-semibold text-[#17213D]">
             {label}
           </span>
           {required ? <span className="text-red-500">*</span> : null}
           {!isOwn ? (
-            <span className="inline-flex items-center gap-1 rounded bg-[#EEF0FF] px-1.5 py-0.5 text-[10px] font-medium text-[#5945F5]">
-              <LinkIcon className="size-3" /> Inherited
+            <span className="inline-flex items-center rounded-full bg-[#EEF0FF] px-2 py-0.5 text-[11px] font-medium text-[#5945F5]">
+              From parent form
             </span>
           ) : null}
           {isLocked ? (
-            <Lock className="size-3.5 text-amber-600" aria-label="Locked" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+              <Lock className="size-3" /> Locked
+            </span>
           ) : null}
         </div>
       ) : (
         <div className="mb-1 flex items-center gap-2">
           {!isOwn ? (
-            <span className="inline-flex items-center gap-1 rounded bg-[#EEF0FF] px-1.5 py-0.5 text-[10px] font-medium text-[#5945F5]">
-              <LinkIcon className="size-3" /> Inherited
+            <span className="inline-flex items-center rounded-full bg-[#EEF0FF] px-2 py-0.5 text-[11px] font-medium text-[#5945F5]">
+              From parent form
             </span>
           ) : null}
           {isLocked ? (
-            <Lock className="size-3.5 text-amber-600" aria-label="Locked" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+              <Lock className="size-3" /> Locked
+            </span>
           ) : null}
         </div>
       )}
       <FieldPreview item={item} />
       {item.kind === 'field' && item.field.helpText ? (
-        <p className="mt-1.5 text-xs text-[#75809A]">{item.field.helpText}</p>
+        <p className="mt-2 text-xs text-[#75809A]">{item.field.helpText}</p>
       ) : null}
     </div>
   );
@@ -445,6 +443,7 @@ function SortableSectionHeader({
           onSelect(id);
         }
       }}
+      data-canvas-item-id={id}
     >
       <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-[#5945F5] text-xs font-semibold text-white">
         {sectionIndex}
@@ -460,10 +459,10 @@ function SortableSectionHeader({
         ) : null}
       </div>
       {selected && isOwn ? (
-        <div className="flex items-center gap-1 rounded-md border border-[#E5E9F2] bg-white p-1 shadow-sm">
+        <div className="flex items-center gap-1 rounded-lg border border-[#E5E9F2] bg-white p-1 shadow-sm">
           <button
             type="button"
-            className="rounded p-1 text-[#75809A] hover:bg-slate-100"
+            className="rounded-md p-1.5 text-[#75809A] hover:bg-slate-100"
             aria-label="Duplicate section"
             onClick={(e) => {
               e.stopPropagation();
@@ -474,7 +473,7 @@ function SortableSectionHeader({
           </button>
           <button
             type="button"
-            className="rounded p-1 text-[#75809A] hover:bg-red-50 hover:text-red-600"
+            className="rounded-md p-1.5 text-[#75809A] hover:bg-red-50 hover:text-red-600"
             aria-label="Delete section"
             onClick={(e) => {
               e.stopPropagation();
@@ -517,7 +516,7 @@ function SortableSectionHeader({
 
 export function BuilderCanvas({
   formId,
-  form,
+  form: _form,
   draft,
   items,
   selectedId,
@@ -568,7 +567,7 @@ export function BuilderCanvas({
     patch: Partial<FormContent['settings']>,
     coalesceKey?: string,
   ) => void;
-  previewResolved: ResolvedForm | null; // kept for API compatibility
+  previewResolved: ResolvedForm | null;
   onAddSection: () => void;
 }) {
   const [collapsedSections, setCollapsedSections] = useState<
@@ -579,10 +578,7 @@ export function BuilderCanvas({
     const ids: string[] = [];
     for (const item of items) {
       const id = getItemId(item);
-      if (seen.has(id)) {
-        // Defensive: avoid React/dnd-kit duplicate-key crashes from bad data.
-        continue;
-      }
+      if (seen.has(id)) continue;
       seen.add(id);
       ids.push(id);
     }
@@ -633,7 +629,6 @@ export function BuilderCanvas({
     </div>
   );
 
-  // Compute absolute slot offsets per block
   const blockOffsets = useMemo(() => {
     const offsets: number[] = [];
     let off = 0;
@@ -647,7 +642,7 @@ export function BuilderCanvas({
 
   return (
     <section className="dark:border-border dark:bg-card flex h-full min-h-0 flex-col rounded-xl border border-[#E5E9F2] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
-      <div className="dark:border-border flex h-11 items-center justify-between border-b border-[#E5E9F2] px-4">
+      <div className="dark:border-border flex h-12 items-center justify-between border-b border-[#E5E9F2] px-4">
         <div className="flex items-center gap-5">
           {(['build', 'settings', 'integrations'] as const).map((tab) => (
             <button
@@ -655,13 +650,17 @@ export function BuilderCanvas({
               type="button"
               onClick={() => onCanvasTabChange(tab)}
               className={cn(
-                'relative h-11 text-sm font-medium capitalize transition-colors',
+                'relative h-12 text-sm font-medium capitalize transition-colors',
                 canvasTab === tab
                   ? 'text-[#5945F5]'
                   : 'text-[#75809A] hover:text-[#17213D]',
               )}
             >
-              {tab}
+              {tab === 'build'
+                ? 'Build'
+                : tab === 'settings'
+                  ? 'Form settings'
+                  : 'Integrations'}
               {canvasTab === tab ? (
                 <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-[#5945F5]" />
               ) : null}
@@ -724,19 +723,22 @@ export function BuilderCanvas({
       >
         <div
           style={{ zoom: zoom / 100 }}
-          className="mx-auto max-w-5xl space-y-4"
+          className="mx-auto max-w-4xl space-y-4"
           onClick={(e) => e.stopPropagation()}
         >
           {canvasTab === 'settings' ? (
-            <div className="dark:border-border dark:bg-card rounded-xl border border-[#E5E9F2] bg-white p-5 shadow-sm">
+            <div className="dark:border-border dark:bg-card rounded-2xl border border-[#E5E9F2] bg-white p-6 shadow-sm">
               <h3 className="text-base font-semibold text-[#17213D]">
-                Form Settings
+                Form settings
               </h3>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <label className="space-y-1 text-sm">
+              <p className="mt-1 text-sm text-[#75809A]">
+                Change how your form looks and what people see after submitting.
+              </p>
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <label className="space-y-1.5 text-sm">
                   <span className="font-medium text-[#17213D]">Form title</span>
                   <input
-                    className="h-10 w-full rounded-lg border border-[#E5E9F2] px-3"
+                    className="h-11 w-full rounded-xl border border-[#E5E9F2] px-3"
                     value={draft.settings.title ?? ''}
                     onChange={(e) =>
                       onUpdateSettings(
@@ -744,14 +746,15 @@ export function BuilderCanvas({
                         'settings.title',
                       )
                     }
+                    placeholder="e.g. Job Application"
                   />
                 </label>
-                <label className="space-y-1 text-sm">
+                <label className="space-y-1.5 text-sm">
                   <span className="font-medium text-[#17213D]">
-                    Submit label
+                    Submit button text
                   </span>
                   <input
-                    className="h-10 w-full rounded-lg border border-[#E5E9F2] px-3"
+                    className="h-11 w-full rounded-xl border border-[#E5E9F2] px-3"
                     value={draft.settings.submitLabel ?? ''}
                     onChange={(e) =>
                       onUpdateSettings(
@@ -759,14 +762,15 @@ export function BuilderCanvas({
                         'settings.submitLabel',
                       )
                     }
+                    placeholder="Submit"
                   />
                 </label>
-                <label className="space-y-1 text-sm sm:col-span-2">
+                <label className="space-y-1.5 text-sm sm:col-span-2">
                   <span className="font-medium text-[#17213D]">
                     Description
                   </span>
                   <textarea
-                    className="min-h-24 w-full rounded-lg border border-[#E5E9F2] px-3 py-2"
+                    className="min-h-24 w-full rounded-xl border border-[#E5E9F2] px-3 py-2"
                     value={draft.settings.about ?? ''}
                     onChange={(e) =>
                       onUpdateSettings(
@@ -774,18 +778,18 @@ export function BuilderCanvas({
                         'settings.about',
                       )
                     }
+                    placeholder="Tell people what this form is for..."
                   />
                 </label>
               </div>
             </div>
           ) : canvasTab === 'integrations' ? (
-            <div className="dark:border-border dark:bg-card rounded-xl border border-[#E5E9F2] bg-white p-8 text-center shadow-sm">
+            <div className="dark:border-border dark:bg-card rounded-2xl border border-[#E5E9F2] bg-white p-8 text-center shadow-sm">
               <h3 className="text-base font-semibold text-[#17213D]">
                 Integrations
               </h3>
               <p className="mt-2 text-sm text-[#75809A]">
-                Manage GHL and other integrations from the Integrations page.
-                Form-level integration settings will appear here.
+                Connect this form to your tools from the Integrations page.
               </p>
             </div>
           ) : (
@@ -793,24 +797,39 @@ export function BuilderCanvas({
               {items.length === 0 ? (
                 <div
                   className={cn(
-                    'rounded-xl border border-dashed px-6 py-16 text-center transition-colors',
+                    'rounded-2xl border border-dashed px-6 py-14 text-center transition-colors',
                     dragActive
                       ? 'border-[#5945F5] bg-[#F7F6FF]'
                       : 'border-[#C9D2E3] bg-white',
                   )}
                 >
-                  <p className="text-sm font-medium text-[#17213D]">
+                  <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-[#F1EEFF] text-[#5945F5]">
+                    <Sparkles className="size-7" />
+                  </div>
+                  <p className="mt-4 text-lg font-semibold text-[#17213D]">
                     Start building your form
                   </p>
                   <p className="mt-1 text-sm text-[#75809A]">
-                    Drag fields from the left panel or click to add them.
+                    Drop fields or elements here, or click items from the left
+                    panel.
                   </p>
-                  <div className="mt-4 flex justify-center">
+                  <div className="mt-5 flex justify-center">
                     <DropSlot
                       id="slot:empty"
                       active={dragActive}
                       overId={overId}
                     />
+                  </div>
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-[#75809A]">
+                    <span className="rounded-full bg-slate-100 px-3 py-1">
+                      Add a name
+                    </span>
+                    <span className="rounded-full bg-slate-100 px-3 py-1">
+                      Add an email
+                    </span>
+                    <span className="rounded-full bg-slate-100 px-3 py-1">
+                      Add a question
+                    </span>
                   </div>
                 </div>
               ) : null}
@@ -831,7 +850,7 @@ export function BuilderCanvas({
                 return (
                   <div
                     key={sectionId}
-                    className="dark:border-border dark:bg-card rounded-xl border border-[#E5E9F2] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)]"
+                    className="dark:border-border dark:bg-card rounded-2xl border border-[#E5E9F2] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)]"
                   >
                     {section ? (
                       <>
@@ -876,10 +895,10 @@ export function BuilderCanvas({
               <button
                 type="button"
                 onClick={onAddSection}
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#B9AFFF] bg-[#FBFAFF] px-4 py-4 text-sm font-medium text-[#5945F5] transition-colors hover:bg-[#F1EEFF]"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-[#B9AFFF] bg-[#FBFAFF] px-4 py-4 text-sm font-medium text-[#5945F5] transition-colors hover:bg-[#F1EEFF]"
               >
                 <Plus className="size-4" />
-                Add Section
+                Add a section
               </button>
             </SortableContext>
           )}

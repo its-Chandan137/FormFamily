@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Copy, Lock, Trash2, X } from 'lucide-react';
+import { ChevronDown, Copy, Lock, Settings2, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -19,41 +19,145 @@ import type {
   VisibilityCondition,
 } from '@/types';
 
-function getFieldTypeLabel(type: string) {
+function friendlyTypeLabel(type: string) {
   const map: Record<string, string> = {
-    text: 'Text Input',
-    textarea: 'Text Area',
+    text: 'Short answer',
+    textarea: 'Long answer',
     number: 'Number',
-    email: 'Email',
-    phone: 'Phone',
-    select: 'Select',
-    multiselect: 'Multi Select',
-    date: 'Date Picker',
-    time: 'Time Picker',
-    datetime: 'Date & Time',
-    daterange: 'Date Range',
+    email: 'Email address',
+    phone: 'Phone number',
+    select: 'Dropdown',
+    multiselect: 'Multi-select',
+    date: 'Date',
+    time: 'Time',
+    datetime: 'Date & time',
+    daterange: 'Date range',
     checkbox: 'Checkbox',
-    checkbox_group: 'Checkbox Group',
-    radio: 'Radio Button',
-    toggle: 'Toggle Switch',
-    file: 'File Upload',
-    file_multiple: 'Multiple File Upload',
+    checkbox_group: 'Multiple choices',
+    radio: 'Single choice',
+    toggle: 'Yes / No switch',
+    file: 'File upload',
+    file_multiple: 'Multiple files',
     address_group: 'Address',
-    name_group: 'Name Group',
-    rating: 'Rating',
+    name_group: 'Full name',
+    rating: 'Star rating',
     slider: 'Slider',
     signature: 'Signature',
-    hidden: 'Hidden Field',
-    repeater: 'Repeater',
-    likert: 'Likert Scale',
-    currency: 'Currency',
+    hidden: 'Hidden field',
+    repeater: 'Repeatable group',
+    likert: 'Opinion scale',
+    currency: 'Money amount',
     logo: 'Logo',
     heading: 'Heading',
-    richtext: 'Rich Text',
-    divider: 'Divider',
+    richtext: 'Text block',
+    divider: 'Divider line',
     section: 'Section',
   };
   return map[type] ?? type;
+}
+
+function SimpleSection({
+  title,
+  description,
+  children,
+  defaultOpen = false,
+}: {
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+  defaultOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className="rounded-xl border border-[#E5E9F2]">
+      <button
+        type="button"
+        className="flex w-full items-center justify-between gap-3 px-3 py-3 text-left"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+      >
+        <div>
+          <div className="text-sm font-medium text-[#17213D]">{title}</div>
+          {description ? (
+            <div className="text-xs text-[#75809A]">{description}</div>
+          ) : null}
+        </div>
+        <ChevronDown
+          className={cn(
+            'size-4 shrink-0 text-[#75809A] transition-transform',
+            !open && '-rotate-90',
+          )}
+        />
+      </button>
+      {open ? (
+        <div className="space-y-3 border-t border-[#E5E9F2] px-3 py-3">
+          {children}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function OptionsEditor({
+  field,
+  onUpdate,
+}: {
+  field: OwnField;
+  onUpdate: (patch: Partial<OwnField>, coalesceKey?: string) => void;
+}) {
+  const options = field.options ?? [];
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <Label className="text-sm font-medium text-[#17213D]">Choices</Label>
+        <button
+          type="button"
+          className="text-xs font-medium text-[#5945F5] hover:underline"
+          onClick={() =>
+            onUpdate({ options: [...options, `Option ${options.length + 1}`] })
+          }
+        >
+          + Add choice
+        </button>
+      </div>
+      <div className="space-y-2">
+        {options.map((opt, idx) => (
+          <div key={`${field.key}-${idx}`} className="flex items-center gap-2">
+            <Input
+              value={opt}
+              onChange={(e) => {
+                const next = [...options];
+                next[idx] = e.target.value;
+                onUpdate(
+                  { options: next },
+                  `field.${field.key}.options.${idx}`,
+                );
+              }}
+              className="h-10 border-[#E5E9F2]"
+              placeholder={`Option ${idx + 1}`}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="text-[#75809A] hover:text-red-600"
+              aria-label={`Remove option ${opt || idx + 1}`}
+              onClick={() =>
+                onUpdate({ options: options.filter((_, i) => i !== idx) })
+              }
+            >
+              <X className="size-4" />
+            </Button>
+          </div>
+        ))}
+        {options.length === 0 ? (
+          <p className="text-xs text-[#75809A]">
+            Add choices people can pick from.
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
 function VisibilityEditor({
@@ -77,30 +181,14 @@ function VisibilityEditor({
     selectedController?.kind === 'field' ? selectedController.field : null;
 
   return (
-    <div className="space-y-2 rounded-lg border border-[#E5E9F2] p-3">
-      <div className="flex items-center justify-between">
-        <Label className="text-sm font-medium text-[#17213D]">
-          Conditional visibility
-        </Label>
-        {value ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-7 px-2 text-xs"
-            onClick={() => onChange(undefined)}
-          >
-            Clear
-          </Button>
-        ) : null}
-      </div>
+    <div className="space-y-2">
       <p className="text-xs text-[#75809A]">
-        Show this item only when another field matches a condition.
+        Only show this question when another answer matches.
       </p>
       <div className="space-y-1.5">
-        <Label className="text-xs text-[#4B587C]">Controller field</Label>
+        <Label className="text-xs text-[#4B587C]">Show when</Label>
         <select
-          className="h-9 w-full rounded-lg border border-[#E5E9F2] bg-white px-2 text-sm"
+          className="h-10 w-full rounded-lg border border-[#E5E9F2] bg-white px-2 text-sm"
           value={value?.fieldKey ?? ''}
           onChange={(e) => {
             const fieldKey = e.target.value;
@@ -120,22 +208,22 @@ function VisibilityEditor({
             }
           }}
         >
-          <option value="">Always visible</option>
+          <option value="">Always show</option>
           {controllers.map((i) =>
             i.kind === 'field' ? (
               <option key={i.field.key} value={i.field.key}>
-                {i.field.label} ({i.field.type})
+                {i.field.label}
               </option>
             ) : null,
           )}
         </select>
       </div>
       {controllerField && controllerField.type !== 'checkbox' ? (
-        <>
+        <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1.5">
-            <Label className="text-xs text-[#4B587C]">Operator</Label>
+            <Label className="text-xs text-[#4B587C]">Condition</Label>
             <select
-              className="h-9 w-full rounded-lg border border-[#E5E9F2] bg-white px-2 text-sm"
+              className="h-10 w-full rounded-lg border border-[#E5E9F2] bg-white px-2 text-sm"
               value={value?.operator ?? 'equals'}
               onChange={(e) => {
                 const operator = e.target
@@ -148,14 +236,14 @@ function VisibilityEditor({
                 });
               }}
             >
-              <option value="equals">Equals</option>
-              <option value="not_equals">Not equals</option>
+              <option value="equals">Is</option>
+              <option value="not_equals">Is not</option>
             </select>
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs text-[#4B587C]">Value</Label>
             <select
-              className="h-9 w-full rounded-lg border border-[#E5E9F2] bg-white px-2 text-sm"
+              className="h-10 w-full rounded-lg border border-[#E5E9F2] bg-white px-2 text-sm"
               value={value?.value ?? ''}
               onChange={(e) =>
                 value && onChange({ ...value, value: e.target.value })
@@ -168,13 +256,13 @@ function VisibilityEditor({
               ))}
             </select>
           </div>
-        </>
+        </div>
       ) : null}
       {controllerField?.type === 'checkbox' && value ? (
         <div className="space-y-1.5">
           <Label className="text-xs text-[#4B587C]">State</Label>
           <select
-            className="h-9 w-full rounded-lg border border-[#E5E9F2] bg-white px-2 text-sm"
+            className="h-10 w-full rounded-lg border border-[#E5E9F2] bg-white px-2 text-sm"
             value={value.value}
             onChange={(e) =>
               onChange({ ...value, operator: 'equals', value: e.target.value })
@@ -189,83 +277,186 @@ function VisibilityEditor({
   );
 }
 
-function OptionsEditor({
+function OwnFieldProperties({
   field,
+  resolvedItems,
   onUpdate,
+  onDelete,
+  onDuplicate,
+  onToggleLock,
+  isLocked,
 }: {
   field: OwnField;
+  resolvedItems: ResolvedItem[];
   onUpdate: (patch: Partial<OwnField>, coalesceKey?: string) => void;
+  onDelete: () => void;
+  onDuplicate: () => void;
+  onToggleLock: () => void;
+  isLocked: boolean;
 }) {
-  const options = field.options ?? [];
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <Label className="text-sm font-medium text-[#17213D]">Options</Label>
-        <button
-          type="button"
-          className="text-xs font-medium text-[#5945F5] hover:underline"
-          onClick={() =>
-            onUpdate({ options: [...options, `Option ${options.length + 1}`] })
-          }
-        >
-          + Add Option
-        </button>
-      </div>
-      <div className="space-y-2">
-        {options.map((opt, idx) => (
-          <div key={`${field.key}-${idx}`} className="flex items-center gap-2">
-            <Input
-              value={opt}
-              onChange={(e) => {
-                const next = [...options];
-                next[idx] = e.target.value;
-                onUpdate(
-                  { options: next },
-                  `field.${field.key}.options.${idx}`,
-                );
-              }}
-              className="h-9 border-[#E5E9F2]"
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="text-[#75809A] hover:text-red-600"
-              aria-label={`Remove option ${opt || idx + 1}`}
-              onClick={() =>
-                onUpdate({ options: options.filter((_, i) => i !== idx) })
-              }
-            >
-              <X className="size-4" />
-            </Button>
-          </div>
-        ))}
-      </div>
-    </div>
+  const hasOptions = [
+    'select',
+    'radio',
+    'checkbox_group',
+    'multiselect',
+    'likert',
+  ].includes(field.type);
+  const hasPlaceholder = ![
+    'checkbox',
+    'checkbox_group',
+    'radio',
+    'toggle',
+    'rating',
+    'slider',
+    'likert',
+    'file',
+    'file_multiple',
+    'address_group',
+    'name_group',
+    'repeater',
+    'hidden',
+    'section',
+    'divider',
+    'heading',
+    'logo',
+    'richtext',
+  ].includes(field.type);
+  const hasOptionLayout = ['radio', 'checkbox_group', 'likert'].includes(
+    field.type,
   );
-}
-
-function ValidationAccordion({
-  field,
-  onUpdate,
-}: {
-  field: OwnField;
-  onUpdate: (patch: Partial<OwnField>, coalesceKey?: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
   const v = field.validation ?? {};
+
   return (
-    <div className="rounded-lg border border-[#E5E9F2]">
-      <button
-        type="button"
-        className="flex w-full items-center justify-between px-3 py-2.5 text-sm font-medium text-[#17213D]"
-        onClick={() => setOpen((o) => !o)}
-      >
-        Validation
-        <span className="text-[#75809A]">{open ? '−' : '+'}</span>
-      </button>
-      {open ? (
-        <div className="space-y-3 border-t border-[#E5E9F2] px-3 py-3">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="border-b border-[#E5E9F2] px-4 py-4">
+        <div className="flex items-center gap-3">
+          <div className="flex size-10 items-center justify-center rounded-xl bg-[#F1EEFF] text-[#5945F5]">
+            <FieldTypeIcon type={field.type} className="size-5" />
+          </div>
+          <div className="min-w-0">
+            <div className="truncate text-sm font-semibold text-[#17213D]">
+              Question settings
+            </div>
+            <div className="text-xs text-[#75809A]">
+              {friendlyTypeLabel(field.type)}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-[#17213D]">
+            Question / label
+          </Label>
+          <Input
+            className="h-11 border-[#E5E9F2]"
+            value={field.label}
+            onChange={(e) =>
+              onUpdate({ label: e.target.value }, `field.${field.key}.label`)
+            }
+            placeholder="What do you want to ask?"
+          />
+        </div>
+
+        {hasPlaceholder ? (
+          <div className="space-y-1.5">
+            <Label className="text-sm font-medium text-[#17213D]">
+              Placeholder text
+            </Label>
+            <Input
+              className="h-11 border-[#E5E9F2]"
+              value={field.placeholder ?? ''}
+              onChange={(e) =>
+                onUpdate(
+                  { placeholder: e.target.value },
+                  `field.${field.key}.placeholder`,
+                )
+              }
+              placeholder="Example text inside the field"
+            />
+          </div>
+        ) : null}
+
+        {hasOptions ? (
+          <OptionsEditor field={field} onUpdate={onUpdate} />
+        ) : null}
+
+        <div className="flex items-center justify-between rounded-xl border border-[#E5E9F2] px-3 py-3">
+          <div>
+            <div className="text-sm font-medium text-[#17213D]">Required</div>
+            <div className="text-xs text-[#75809A]">
+              People must answer this
+            </div>
+          </div>
+          <Switch
+            checked={field.required}
+            onCheckedChange={(checked) => onUpdate({ required: checked })}
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-[#17213D]">
+            Help text{' '}
+            <span className="font-normal text-[#75809A]">(optional)</span>
+          </Label>
+          <textarea
+            className="min-h-20 w-full rounded-xl border border-[#E5E9F2] px-3 py-2 text-sm"
+            value={field.helpText ?? ''}
+            onChange={(e) =>
+              onUpdate(
+                { helpText: e.target.value },
+                `field.${field.key}.helpText`,
+              )
+            }
+            placeholder="Add a short hint for people filling this form"
+          />
+        </div>
+
+        <SimpleSection
+          title="More options"
+          description="Advanced settings for this question"
+        >
+          <div className="flex items-center justify-between rounded-lg border border-[#E5E9F2] px-3 py-2.5">
+            <div>
+              <div className="text-sm font-medium text-[#17213D]">
+                Hide question
+              </div>
+              <div className="text-xs text-[#75809A]">
+                Keep it in the form but don&apos;t show it
+              </div>
+            </div>
+            <Switch
+              checked={field.hidden}
+              onCheckedChange={(checked) => onUpdate({ hidden: checked })}
+            />
+          </div>
+
+          {hasOptionLayout ? (
+            <div className="space-y-1.5">
+              <Label className="text-sm font-medium text-[#17213D]">
+                Choice layout
+              </Label>
+              <SegmentedControl
+                ariaLabel="Option layout"
+                value={field.optionLayout ?? 'vertical'}
+                onValueChange={(v) =>
+                  onUpdate({ optionLayout: v as 'vertical' | 'horizontal' })
+                }
+                options={[
+                  { value: 'vertical', label: 'Vertical' },
+                  { value: 'horizontal', label: 'Horizontal' },
+                ]}
+              />
+            </div>
+          ) : null}
+
+          <VisibilityEditor
+            resolvedItems={resolvedItems}
+            value={field.visibilityCondition}
+            onChange={(next) => onUpdate({ visibilityCondition: next })}
+          />
+
           {['text', 'textarea', 'email', 'phone'].includes(field.type) ? (
             <div className="grid grid-cols-2 gap-2">
               <label className="space-y-1 text-xs">
@@ -306,6 +497,7 @@ function ValidationAccordion({
               </label>
             </div>
           ) : null}
+
           {['number', 'currency', 'rating', 'slider'].includes(field.type) ? (
             <div className="grid grid-cols-2 gap-2">
               <label className="space-y-1 text-xs">
@@ -346,25 +538,12 @@ function ValidationAccordion({
               </label>
             </div>
           ) : null}
-          {['text', 'textarea', 'email', 'phone'].includes(field.type) ? (
-            <label className="block space-y-1 text-xs">
-              <span className="text-[#4B587C]">Pattern (regex)</span>
-              <Input
-                className="h-9"
-                value={v.pattern ?? ''}
-                onChange={(e) =>
-                  onUpdate({
-                    validation: { ...v, pattern: e.target.value || undefined },
-                  })
-                }
-              />
-            </label>
-          ) : null}
+
           {['file', 'file_multiple'].includes(field.type) ? (
-            <div className="grid grid-cols-2 gap-2">
-              <label className="col-span-2 space-y-1 text-xs">
+            <div className="space-y-2">
+              <label className="space-y-1 text-xs">
                 <span className="text-[#4B587C]">
-                  Accepted file types (comma separated)
+                  Allowed file types (comma separated)
                 </span>
                 <Input
                   className="h-9"
@@ -380,6 +559,7 @@ function ValidationAccordion({
                       },
                     })
                   }
+                  placeholder="pdf, png, jpg"
                 />
               </label>
               <label className="space-y-1 text-xs">
@@ -402,232 +582,31 @@ function ValidationAccordion({
               </label>
             </div>
           ) : null}
-          <p className="text-[11px] text-[#75809A]">
-            Only relevant validation options are shown for this field type.
-          </p>
-        </div>
-      ) : null}
-    </div>
-  );
-}
 
-function OwnFieldProperties({
-  field,
-  resolvedItems,
-  onUpdate,
-  onDelete,
-  onDuplicate,
-  onToggleLock,
-  isLocked,
-}: {
-  field: OwnField;
-  resolvedItems: ResolvedItem[];
-  onUpdate: (patch: Partial<OwnField>, coalesceKey?: string) => void;
-  onDelete: () => void;
-  onDuplicate: () => void;
-  onToggleLock: () => void;
-  isLocked: boolean;
-}) {
-  const [tab, setTab] = useState<'general' | 'advanced'>('general');
-  const hasOptions = [
-    'select',
-    'radio',
-    'checkbox_group',
-    'multiselect',
-    'likert',
-  ].includes(field.type);
-  const hasPlaceholder = ![
-    'checkbox',
-    'checkbox_group',
-    'radio',
-    'toggle',
-    'rating',
-    'slider',
-    'likert',
-    'file',
-    'file_multiple',
-    'address_group',
-    'name_group',
-    'repeater',
-    'hidden',
-    'section',
-    'divider',
-    'heading',
-    'logo',
-    'richtext',
-  ].includes(field.type);
-  const hasOptionLayout = ['radio', 'checkbox_group', 'likert'].includes(
-    field.type,
-  );
-
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="border-b border-[#E5E9F2] px-4 py-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-lg bg-[#EEEBFF] text-[#5945F5]">
-              <FieldTypeIcon type={field.type} className="size-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="truncate text-sm font-semibold text-[#17213D]">
-                {field.label || 'Untitled field'}
+          <div className="flex items-center justify-between rounded-lg border border-[#E5E9F2] px-3 py-2.5">
+            <div>
+              <div className="text-sm font-medium text-[#17213D]">
+                Lock in child forms
               </div>
               <div className="text-xs text-[#75809A]">
-                {getFieldTypeLabel(field.type)}
+                Prevent child forms from changing it
               </div>
             </div>
+            <Switch checked={isLocked} onCheckedChange={onToggleLock} />
           </div>
-        </div>
-        <div className="mt-3 flex gap-4">
-          {(['general', 'advanced'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTab(t)}
-              className={cn(
-                'relative pb-2 text-sm font-medium capitalize',
-                tab === t ? 'text-[#5945F5]' : 'text-[#75809A]',
-              )}
-            >
-              {t}
-              {tab === t ? (
-                <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-[#5945F5]" />
-              ) : null}
-            </button>
-          ))}
-        </div>
-      </div>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
-        {tab === 'general' ? (
-          <>
-            <div className="space-y-1.5">
-              <Label className="text-sm font-medium text-[#17213D]">
-                Label
-              </Label>
-              <Input
-                className="h-10 border-[#E5E9F2]"
-                value={field.label}
-                onChange={(e) =>
-                  onUpdate(
-                    { label: e.target.value },
-                    `field.${field.key}.label`,
-                  )
-                }
-              />
-            </div>
-            {hasPlaceholder ? (
-              <div className="space-y-1.5">
-                <Label className="text-sm font-medium text-[#17213D]">
-                  Placeholder
-                </Label>
-                <Input
-                  className="h-10 border-[#E5E9F2]"
-                  value={field.placeholder ?? ''}
-                  onChange={(e) =>
-                    onUpdate(
-                      { placeholder: e.target.value },
-                      `field.${field.key}.placeholder`,
-                    )
-                  }
-                />
-              </div>
-            ) : null}
-            {hasOptions ? (
-              <OptionsEditor field={field} onUpdate={onUpdate} />
-            ) : null}
-            {hasOptionLayout ? (
-              <div className="space-y-1.5">
-                <Label className="text-sm font-medium text-[#17213D]">
-                  Option layout
-                </Label>
-                <SegmentedControl
-                  ariaLabel="Option layout"
-                  value={field.optionLayout ?? 'vertical'}
-                  onValueChange={(v) =>
-                    onUpdate({ optionLayout: v as 'vertical' | 'horizontal' })
-                  }
-                  options={[
-                    { value: 'vertical', label: 'Vertical' },
-                    { value: 'horizontal', label: 'Horizontal' },
-                  ]}
-                />
-              </div>
-            ) : null}
-            <div className="flex items-center justify-between rounded-lg border border-[#E5E9F2] px-3 py-2.5">
-              <div>
-                <div className="text-sm font-medium text-[#17213D]">
-                  Required
-                </div>
-                <div className="text-xs text-[#75809A]">
-                  User must fill this field
-                </div>
-              </div>
-              <Switch
-                checked={field.required}
-                onCheckedChange={(checked) => onUpdate({ required: checked })}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-sm font-medium text-[#17213D]">
-                Help Text
-              </Label>
-              <textarea
-                className="min-h-20 w-full rounded-lg border border-[#E5E9F2] px-3 py-2 text-sm"
-                value={field.helpText ?? ''}
-                onChange={(e) =>
-                  onUpdate(
-                    { helpText: e.target.value },
-                    `field.${field.key}.helpText`,
-                  )
-                }
-              />
-            </div>
-            <ValidationAccordion field={field} onUpdate={onUpdate} />
-          </>
-        ) : (
-          <>
-            <div className="flex items-center justify-between rounded-lg border border-[#E5E9F2] px-3 py-2.5">
-              <div>
-                <div className="text-sm font-medium text-[#17213D]">Hidden</div>
-                <div className="text-xs text-[#75809A]">
-                  Hide from form users
-                </div>
-              </div>
-              <Switch
-                checked={field.hidden}
-                onCheckedChange={(checked) => onUpdate({ hidden: checked })}
-              />
-            </div>
-            <VisibilityEditor
-              resolvedItems={resolvedItems}
-              value={field.visibilityCondition}
-              onChange={(next) => onUpdate({ visibilityCondition: next })}
+          <div className="space-y-1.5">
+            <Label className="text-xs text-[#4B587C]">
+              Field ID (advanced)
+            </Label>
+            <Input
+              className="h-9 border-[#E5E9F2] bg-slate-50 font-mono text-xs"
+              value={field.key}
+              disabled
+              readOnly
             />
-            <div className="flex items-center justify-between rounded-lg border border-[#E5E9F2] px-3 py-2.5">
-              <div>
-                <div className="text-sm font-medium text-[#17213D]">
-                  Lock for children
-                </div>
-                <div className="text-xs text-[#75809A]">
-                  Prevent child forms overriding
-                </div>
-              </div>
-              <Switch checked={isLocked} onCheckedChange={onToggleLock} />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-sm font-medium text-[#17213D]">
-                Field key
-              </Label>
-              <Input
-                className="h-10 border-[#E5E9F2] bg-slate-50"
-                value={field.key}
-                disabled
-                readOnly
-              />
-            </div>
-          </>
-        )}
+          </div>
+        </SimpleSection>
       </div>
 
       <div className="flex gap-2 border-t border-[#E5E9F2] p-3">
@@ -667,150 +646,128 @@ function OwnElementProperties({
   onDelete: () => void;
   onDuplicate: () => void;
 }) {
-  const [tab, setTab] = useState<'general' | 'advanced'>('general');
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="border-b border-[#E5E9F2] px-4 py-3">
+      <div className="border-b border-[#E5E9F2] px-4 py-4">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-lg bg-[#EEEBFF] text-[#5945F5]">
+          <div className="flex size-10 items-center justify-center rounded-xl bg-[#F1EEFF] text-[#5945F5]">
             <FieldTypeIcon type={element.type} className="size-5" />
           </div>
           <div>
             <div className="text-sm font-semibold text-[#17213D]">
-              {getFieldTypeLabel(element.type)}
+              {friendlyTypeLabel(element.type)}
             </div>
-            <div className="text-xs text-[#75809A]">Layout element</div>
+            <div className="text-xs text-[#75809A]">Edit this item</div>
           </div>
-        </div>
-        <div className="mt-3 flex gap-4">
-          {(['general', 'advanced'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTab(t)}
-              className={cn(
-                'relative pb-2 text-sm font-medium capitalize',
-                tab === t ? 'text-[#5945F5]' : 'text-[#75809A]',
-              )}
-            >
-              {t}
-              {tab === t ? (
-                <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-[#5945F5]" />
-              ) : null}
-            </button>
-          ))}
         </div>
       </div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
-        {tab === 'general' ? (
+        {element.type === 'heading' ? (
+          <div className="space-y-1.5">
+            <Label>Heading text</Label>
+            <Input
+              className="h-11 border-[#E5E9F2]"
+              value={String(element.props.text ?? '')}
+              onChange={(e) =>
+                onUpdate(
+                  { props: { ...element.props, text: e.target.value } },
+                  `el.${element.id}.text`,
+                )
+              }
+            />
+          </div>
+        ) : null}
+        {element.type === 'section' ? (
           <>
-            {element.type === 'heading' ? (
-              <div className="space-y-1.5">
-                <Label>Text</Label>
-                <Input
-                  className="h-10 border-[#E5E9F2]"
-                  value={String(element.props.text ?? '')}
-                  onChange={(e) =>
-                    onUpdate(
-                      { props: { ...element.props, text: e.target.value } },
-                      `el.${element.id}.text`,
-                    )
-                  }
-                />
-              </div>
-            ) : null}
-            {element.type === 'section' ? (
-              <>
-                <div className="space-y-1.5">
-                  <Label>Section title</Label>
-                  <Input
-                    className="h-10 border-[#E5E9F2]"
-                    value={String(element.props.title ?? '')}
-                    onChange={(e) =>
-                      onUpdate(
-                        { props: { ...element.props, title: e.target.value } },
-                        `el.${element.id}.title`,
-                      )
-                    }
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Description</Label>
-                  <Input
-                    className="h-10 border-[#E5E9F2]"
-                    value={String(element.props.description ?? '')}
-                    onChange={(e) =>
-                      onUpdate(
-                        {
-                          props: {
-                            ...element.props,
-                            description: e.target.value,
-                          },
-                        },
-                        `el.${element.id}.description`,
-                      )
-                    }
-                  />
-                </div>
-              </>
-            ) : null}
-            {element.type === 'logo' ? (
-              <>
-                <div className="space-y-1.5">
-                  <Label>Logo URL</Label>
-                  <Input
-                    className="h-10 border-[#E5E9F2]"
-                    value={String(element.props.src ?? '')}
-                    onChange={(e) =>
-                      onUpdate(
-                        { props: { ...element.props, src: e.target.value } },
-                        `el.${element.id}.src`,
-                      )
-                    }
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Alt text</Label>
-                  <Input
-                    className="h-10 border-[#E5E9F2]"
-                    value={String(element.props.alt ?? '')}
-                    onChange={(e) =>
-                      onUpdate(
-                        { props: { ...element.props, alt: e.target.value } },
-                        `el.${element.id}.alt`,
-                      )
-                    }
-                  />
-                </div>
-              </>
-            ) : null}
-            {element.type === 'richtext' ? (
-              <div className="space-y-1.5">
-                <Label>Content</Label>
-                <RichTextEditor
-                  value={String(element.props.html ?? '')}
-                  onChange={(html) =>
-                    onUpdate(
-                      { props: { ...element.props, html } },
-                      `el.${element.id}.html`,
-                    )
-                  }
-                />
-              </div>
-            ) : null}
-            {element.type === 'divider' ? (
-              <p className="text-sm text-[#75809A]">
-                Divider has no configurable content.
-              </p>
-            ) : null}
+            <div className="space-y-1.5">
+              <Label>Section title</Label>
+              <Input
+                className="h-11 border-[#E5E9F2]"
+                value={String(element.props.title ?? '')}
+                onChange={(e) =>
+                  onUpdate(
+                    { props: { ...element.props, title: e.target.value } },
+                    `el.${element.id}.title`,
+                  )
+                }
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Description (optional)</Label>
+              <Input
+                className="h-11 border-[#E5E9F2]"
+                value={String(element.props.description ?? '')}
+                onChange={(e) =>
+                  onUpdate(
+                    {
+                      props: { ...element.props, description: e.target.value },
+                    },
+                    `el.${element.id}.description`,
+                  )
+                }
+              />
+            </div>
           </>
-        ) : (
+        ) : null}
+        {element.type === 'logo' ? (
+          <>
+            <div className="space-y-1.5">
+              <Label>Logo image URL</Label>
+              <Input
+                className="h-11 border-[#E5E9F2]"
+                value={String(element.props.src ?? '')}
+                onChange={(e) =>
+                  onUpdate(
+                    { props: { ...element.props, src: e.target.value } },
+                    `el.${element.id}.src`,
+                  )
+                }
+                placeholder="https://..."
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Alt text</Label>
+              <Input
+                className="h-11 border-[#E5E9F2]"
+                value={String(element.props.alt ?? '')}
+                onChange={(e) =>
+                  onUpdate(
+                    { props: { ...element.props, alt: e.target.value } },
+                    `el.${element.id}.alt`,
+                  )
+                }
+                placeholder="Company logo"
+              />
+            </div>
+          </>
+        ) : null}
+        {element.type === 'richtext' ? (
+          <div className="space-y-1.5">
+            <Label>Content</Label>
+            <RichTextEditor
+              value={String(element.props.html ?? '')}
+              onChange={(html) =>
+                onUpdate(
+                  { props: { ...element.props, html } },
+                  `el.${element.id}.html`,
+                )
+              }
+            />
+          </div>
+        ) : null}
+        {element.type === 'divider' ? (
+          <p className="text-sm text-[#75809A]">
+            This adds a simple line to separate parts of your form.
+          </p>
+        ) : null}
+
+        <SimpleSection title="More options" description="Advanced settings">
           <VisibilityEditor
             resolvedItems={resolvedItems}
             value={element.visibilityCondition}
             onChange={(next) => onUpdate({ visibilityCondition: next })}
           />
-        )}
+        </SimpleSection>
       </div>
       <div className="flex gap-2 border-t border-[#E5E9F2] p-3">
         <Button
@@ -819,8 +776,7 @@ function OwnElementProperties({
           className="flex-1"
           onClick={onDuplicate}
         >
-          <Copy className="mr-1.5 size-4" />
-          Duplicate
+          <Copy className="mr-1.5 size-4" /> Duplicate
         </Button>
         <Button
           type="button"
@@ -828,8 +784,7 @@ function OwnElementProperties({
           className="flex-1 text-red-600 hover:text-red-700"
           onClick={onDelete}
         >
-          <Trash2 className="mr-1.5 size-4" />
-          Delete
+          <Trash2 className="mr-1.5 size-4" /> Delete
         </Button>
       </div>
     </div>
@@ -853,7 +808,6 @@ function InheritedProperties({
   ) => void;
   onResetInherited: (key: string) => void;
 }) {
-  const [tab, setTab] = useState<'general' | 'advanced'>('general');
   const isField = item.kind === 'field';
   const type = isField ? item.field.type : item.element.type;
   const label = isField
@@ -861,236 +815,220 @@ function InheritedProperties({
     : String(
         item.element.props.title ??
           item.element.props.text ??
-          getFieldTypeLabel(item.element.type),
+          friendlyTypeLabel(item.element.type),
       );
   const id = isField ? item.field.key : item.element.id;
   const locked = isField && item.field.locked;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="border-b border-[#E5E9F2] px-4 py-3">
+      <div className="border-b border-[#E5E9F2] px-4 py-4">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-lg bg-[#EEEBFF] text-[#5945F5]">
+          <div className="flex size-10 items-center justify-center rounded-xl bg-[#F1EEFF] text-[#5945F5]">
             <FieldTypeIcon type={type} className="size-5" />
           </div>
           <div>
             <div className="text-sm font-semibold text-[#17213D]">{label}</div>
             <div className="text-xs text-[#75809A]">
-              {getFieldTypeLabel(type)} · Inherited
+              From parent form · {friendlyTypeLabel(type)}
             </div>
           </div>
-        </div>
-        <div className="mt-3 flex gap-4">
-          {(['general', 'advanced'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTab(t)}
-              className={cn(
-                'relative pb-2 text-sm font-medium capitalize',
-                tab === t ? 'text-[#5945F5]' : 'text-[#75809A]',
-              )}
-            >
-              {t}
-              {tab === t ? (
-                <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-[#5945F5]" />
-              ) : null}
-            </button>
-          ))}
         </div>
       </div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
         {locked ? (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            <Lock className="mr-1 inline size-3.5" /> This inherited field is
-            locked by a parent form.
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            <Lock className="mr-1 inline size-4" /> This question is locked by a
+            parent form and can&apos;t be changed here.
           </div>
-        ) : null}
-        {tab === 'general' ? (
+        ) : (
+          <div className="rounded-xl border border-[#E5E9F2] bg-[#FBFCFE] px-3 py-2 text-sm text-[#4B587C]">
+            This comes from a parent form. You can make small changes here
+            without affecting the parent.
+          </div>
+        )}
+
+        {isField ? (
           <>
-            {isField ? (
-              <>
-                <div className="space-y-1.5">
-                  <Label>Label</Label>
-                  <Input
-                    className="h-10 border-[#E5E9F2]"
-                    value={item.field.label}
-                    disabled={locked}
-                    onChange={(e) =>
-                      onSetOverride(id, { label: e.target.value })
-                    }
-                  />
+            <div className="space-y-1.5">
+              <Label>Question / label</Label>
+              <Input
+                className="h-11 border-[#E5E9F2]"
+                value={item.field.label}
+                disabled={locked}
+                onChange={(e) => onSetOverride(id, { label: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Placeholder text</Label>
+              <Input
+                className="h-11 border-[#E5E9F2]"
+                value={item.field.placeholder ?? ''}
+                disabled={locked}
+                onChange={(e) =>
+                  onSetOverride(id, { placeholder: e.target.value })
+                }
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Help text (optional)</Label>
+              <textarea
+                className="min-h-20 w-full rounded-xl border border-[#E5E9F2] px-3 py-2 text-sm"
+                value={item.field.helpText ?? ''}
+                disabled={locked}
+                onChange={(e) =>
+                  onSetOverride(id, { helpText: e.target.value })
+                }
+              />
+            </div>
+            <div className="flex items-center justify-between rounded-xl border border-[#E5E9F2] px-3 py-3">
+              <div>
+                <div className="text-sm font-medium text-[#17213D]">
+                  Required
                 </div>
-                <div className="space-y-1.5">
-                  <Label>Placeholder</Label>
-                  <Input
-                    className="h-10 border-[#E5E9F2]"
-                    value={item.field.placeholder ?? ''}
-                    disabled={locked}
-                    onChange={(e) =>
-                      onSetOverride(id, { placeholder: e.target.value })
-                    }
-                  />
+                <div className="text-xs text-[#75809A]">
+                  People must answer this
                 </div>
-                <div className="space-y-1.5">
-                  <Label>Help text</Label>
-                  <textarea
-                    className="min-h-20 w-full rounded-lg border border-[#E5E9F2] px-3 py-2 text-sm"
-                    value={item.field.helpText ?? ''}
-                    disabled={locked}
-                    onChange={(e) =>
-                      onSetOverride(id, { helpText: e.target.value })
-                    }
-                  />
-                </div>
-                <div className="flex items-center justify-between rounded-lg border border-[#E5E9F2] px-3 py-2.5">
-                  <div>
-                    <div className="text-sm font-medium text-[#17213D]">
-                      Required
-                    </div>
+              </div>
+              <Switch
+                checked={item.field.required}
+                disabled={locked}
+                onCheckedChange={(checked) =>
+                  onSetOverride(id, { required: checked })
+                }
+              />
+            </div>
+            <SimpleSection title="More options" description="Advanced settings">
+              <div className="flex items-center justify-between rounded-lg border border-[#E5E9F2] px-3 py-2.5">
+                <div>
+                  <div className="text-sm font-medium text-[#17213D]">
+                    Hide question
                   </div>
-                  <Switch
-                    checked={item.field.required}
-                    disabled={locked}
-                    onCheckedChange={(checked) =>
-                      onSetOverride(id, { required: checked })
-                    }
-                  />
+                  <div className="text-xs text-[#75809A]">
+                    Hide it in this child form
+                  </div>
                 </div>
-              </>
-            ) : (
-              <>
-                {item.element.type === 'heading' ? (
-                  <div className="space-y-1.5">
-                    <Label>Text</Label>
-                    <Input
-                      className="h-10 border-[#E5E9F2]"
-                      value={String(item.element.props.text ?? '')}
-                      onChange={(e) =>
-                        onSetElementOverride(
-                          id,
-                          { text: e.target.value },
-                          `el.${id}.text`,
-                        )
-                      }
-                    />
-                  </div>
-                ) : null}
-                {item.element.type === 'section' ? (
-                  <>
-                    <div className="space-y-1.5">
-                      <Label>Section title</Label>
-                      <Input
-                        className="h-10 border-[#E5E9F2]"
-                        value={String(item.element.props.title ?? '')}
-                        onChange={(e) =>
-                          onSetElementOverride(
-                            id,
-                            { title: e.target.value },
-                            `el.${id}.title`,
-                          )
-                        }
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label>Description</Label>
-                      <Input
-                        className="h-10 border-[#E5E9F2]"
-                        value={String(item.element.props.description ?? '')}
-                        onChange={(e) =>
-                          onSetElementOverride(
-                            id,
-                            { description: e.target.value },
-                            `el.${id}.description`,
-                          )
-                        }
-                      />
-                    </div>
-                  </>
-                ) : null}
-                {item.element.type === 'richtext' ? (
-                  <div className="space-y-1.5">
-                    <Label>Content</Label>
-                    <RichTextEditor
-                      value={String(item.element.props.html ?? '')}
-                      onChange={(html) =>
-                        onSetElementOverride(id, { html }, `el.${id}.html`)
-                      }
-                    />
-                  </div>
-                ) : null}
-                {item.element.type === 'logo' ? (
-                  <>
-                    <div className="space-y-1.5">
-                      <Label>Logo URL</Label>
-                      <Input
-                        className="h-10 border-[#E5E9F2]"
-                        value={String(item.element.props.src ?? '')}
-                        onChange={(e) =>
-                          onSetElementOverride(
-                            id,
-                            { src: e.target.value },
-                            `el.${id}.src`,
-                          )
-                        }
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label>Alt text</Label>
-                      <Input
-                        className="h-10 border-[#E5E9F2]"
-                        value={String(item.element.props.alt ?? '')}
-                        onChange={(e) =>
-                          onSetElementOverride(
-                            id,
-                            { alt: e.target.value },
-                            `el.${id}.alt`,
-                          )
-                        }
-                      />
-                    </div>
-                  </>
-                ) : null}
-              </>
-            )}
+                <Switch
+                  checked={item.field.hidden}
+                  disabled={locked}
+                  onCheckedChange={(checked) =>
+                    onSetOverride(id, { hidden: checked })
+                  }
+                />
+              </div>
+              <VisibilityEditor
+                resolvedItems={resolvedItems}
+                value={item.field.visibilityCondition}
+                onChange={(next) =>
+                  onSetOverride(id, { visibilityCondition: next ?? null })
+                }
+              />
+            </SimpleSection>
           </>
         ) : (
           <>
-            {isField ? (
+            {item.element.type === 'heading' ? (
+              <div className="space-y-1.5">
+                <Label>Heading text</Label>
+                <Input
+                  className="h-11 border-[#E5E9F2]"
+                  value={String(item.element.props.text ?? '')}
+                  onChange={(e) =>
+                    onSetElementOverride(
+                      id,
+                      { text: e.target.value },
+                      `el.${id}.text`,
+                    )
+                  }
+                />
+              </div>
+            ) : null}
+            {item.element.type === 'section' ? (
               <>
-                <div className="flex items-center justify-between rounded-lg border border-[#E5E9F2] px-3 py-2.5">
-                  <div>
-                    <div className="text-sm font-medium text-[#17213D]">
-                      Hidden
-                    </div>
-                  </div>
-                  <Switch
-                    checked={item.field.hidden}
-                    disabled={locked}
-                    onCheckedChange={(checked) =>
-                      onSetOverride(id, { hidden: checked })
+                <div className="space-y-1.5">
+                  <Label>Section title</Label>
+                  <Input
+                    className="h-11 border-[#E5E9F2]"
+                    value={String(item.element.props.title ?? '')}
+                    onChange={(e) =>
+                      onSetElementOverride(
+                        id,
+                        { title: e.target.value },
+                        `el.${id}.title`,
+                      )
                     }
                   />
                 </div>
-                <VisibilityEditor
-                  resolvedItems={resolvedItems}
-                  value={item.field.visibilityCondition}
-                  onChange={(next) =>
-                    onSetOverride(id, { visibilityCondition: next ?? null })
+                <div className="space-y-1.5">
+                  <Label>Description</Label>
+                  <Input
+                    className="h-11 border-[#E5E9F2]"
+                    value={String(item.element.props.description ?? '')}
+                    onChange={(e) =>
+                      onSetElementOverride(
+                        id,
+                        { description: e.target.value },
+                        `el.${id}.description`,
+                      )
+                    }
+                  />
+                </div>
+              </>
+            ) : null}
+            {item.element.type === 'richtext' ? (
+              <div className="space-y-1.5">
+                <Label>Content</Label>
+                <RichTextEditor
+                  value={String(item.element.props.html ?? '')}
+                  onChange={(html) =>
+                    onSetElementOverride(id, { html }, `el.${id}.html`)
                   }
                 />
+              </div>
+            ) : null}
+            {item.element.type === 'logo' ? (
+              <>
+                <div className="space-y-1.5">
+                  <Label>Logo image URL</Label>
+                  <Input
+                    className="h-11 border-[#E5E9F2]"
+                    value={String(item.element.props.src ?? '')}
+                    onChange={(e) =>
+                      onSetElementOverride(
+                        id,
+                        { src: e.target.value },
+                        `el.${id}.src`,
+                      )
+                    }
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Alt text</Label>
+                  <Input
+                    className="h-11 border-[#E5E9F2]"
+                    value={String(item.element.props.alt ?? '')}
+                    onChange={(e) =>
+                      onSetElementOverride(
+                        id,
+                        { alt: e.target.value },
+                        `el.${id}.alt`,
+                      )
+                    }
+                  />
+                </div>
               </>
-            ) : (
+            ) : null}
+            <SimpleSection title="More options" description="Advanced settings">
               <VisibilityEditor
                 resolvedItems={resolvedItems}
                 value={item.element.visibilityCondition}
                 onChange={(next) =>
                   onSetElementOverride(id, {
                     visibilityCondition: next ?? null,
-                  } as any)
+                  } as Record<string, unknown>)
                 }
               />
-            )}
+            </SimpleSection>
           </>
         )}
       </div>
@@ -1102,7 +1040,7 @@ function InheritedProperties({
           onClick={() => onResetInherited(id)}
           disabled={locked}
         >
-          Reset inherited overrides
+          Reset to parent version
         </Button>
       </div>
     </div>
@@ -1119,142 +1057,125 @@ function FormSettingsPanel({
     coalesceKey?: string,
   ) => void;
 }) {
-  const [tab, setTab] = useState<'general' | 'advanced'>('general');
   const s = draft.settings;
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="border-b border-[#E5E9F2] px-4 py-3">
+      <div className="border-b border-[#E5E9F2] px-4 py-4">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-lg bg-[#EEEBFF] text-[#5945F5]">
-            <FieldTypeIcon type="text" className="size-5" />
+          <div className="flex size-10 items-center justify-center rounded-xl bg-[#F1EEFF] text-[#5945F5]">
+            <Settings2 className="size-5" />
           </div>
           <div>
             <div className="text-sm font-semibold text-[#17213D]">
-              Form Settings
+              Form settings
             </div>
-            <div className="text-xs text-[#75809A]">General configuration</div>
+            <div className="text-xs text-[#75809A]">Customize your form</div>
           </div>
-        </div>
-        <div className="mt-3 flex gap-4">
-          {(['general', 'advanced'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTab(t)}
-              className={cn(
-                'relative pb-2 text-sm font-medium capitalize',
-                tab === t ? 'text-[#5945F5]' : 'text-[#75809A]',
-              )}
-            >
-              {t}
-              {tab === t ? (
-                <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-[#5945F5]" />
-              ) : null}
-            </button>
-          ))}
         </div>
       </div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
-        {tab === 'general' ? (
-          <>
-            <div className="space-y-1.5">
-              <Label>Form title</Label>
-              <Input
-                className="h-10 border-[#E5E9F2]"
-                value={s.title ?? ''}
-                onChange={(e) =>
-                  onUpdateSettings({ title: e.target.value }, 'settings.title')
-                }
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Description</Label>
-              <textarea
-                className="min-h-24 w-full rounded-lg border border-[#E5E9F2] px-3 py-2 text-sm"
-                value={s.about ?? ''}
-                onChange={(e) =>
-                  onUpdateSettings({ about: e.target.value }, 'settings.about')
-                }
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Submit button label</Label>
-              <Input
-                className="h-10 border-[#E5E9F2]"
-                value={s.submitLabel ?? ''}
-                onChange={(e) =>
-                  onUpdateSettings(
-                    { submitLabel: e.target.value },
-                    'settings.submitLabel',
-                  )
-                }
-              />
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="space-y-1.5">
-              <Label>Desktop columns</Label>
-              <SegmentedControl
-                ariaLabel="Desktop columns"
-                value={String(s.layoutColumns ?? 1)}
-                onValueChange={(v) =>
-                  onUpdateSettings({ layoutColumns: Number(v) as 1 | 2 | 3 })
-                }
-                options={[
-                  { value: '1', label: '1' },
-                  { value: '2', label: '2' },
-                  { value: '3', label: '3' },
-                ]}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Mobile columns</Label>
-              <SegmentedControl
-                ariaLabel="Mobile columns"
-                value={String(s.mobileLayoutColumns ?? 1)}
-                onValueChange={(v) =>
-                  onUpdateSettings({ mobileLayoutColumns: Number(v) as 1 | 2 })
-                }
-                options={[
-                  { value: '1', label: '1' },
-                  { value: '2', label: '2' },
-                ]}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Form width</Label>
-              <select
-                className="h-10 w-full rounded-lg border border-[#E5E9F2] bg-white px-3 text-sm"
-                value={s.formWidth ?? 'medium'}
-                onChange={(e) =>
-                  onUpdateSettings({
-                    formWidth: e.target.value as
-                      'narrow' | 'medium' | 'wide' | 'full',
-                  })
-                }
-              >
-                <option value="narrow">Narrow</option>
-                <option value="medium">Medium</option>
-                <option value="wide">Wide</option>
-                <option value="full">Full</option>
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Success message</Label>
-              <textarea
-                className="min-h-20 w-full rounded-lg border border-[#E5E9F2] px-3 py-2 text-sm"
-                value={s.successMessage ?? ''}
-                onChange={(e) =>
-                  onUpdateSettings(
-                    { successMessage: e.target.value },
-                    'settings.successMessage',
-                  )
-                }
-              />
-            </div>
-          </>
-        )}
+        <div className="space-y-1.5">
+          <Label>Form title</Label>
+          <Input
+            className="h-11 border-[#E5E9F2]"
+            value={s.title ?? ''}
+            onChange={(e) =>
+              onUpdateSettings({ title: e.target.value }, 'settings.title')
+            }
+            placeholder="e.g. Job Application"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label>Description</Label>
+          <textarea
+            className="min-h-24 w-full rounded-xl border border-[#E5E9F2] px-3 py-2 text-sm"
+            value={s.about ?? ''}
+            onChange={(e) =>
+              onUpdateSettings({ about: e.target.value }, 'settings.about')
+            }
+            placeholder="Tell people what this form is for..."
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label>Submit button text</Label>
+          <Input
+            className="h-11 border-[#E5E9F2]"
+            value={s.submitLabel ?? ''}
+            onChange={(e) =>
+              onUpdateSettings(
+                { submitLabel: e.target.value },
+                'settings.submitLabel',
+              )
+            }
+            placeholder="Submit"
+          />
+        </div>
+        <SimpleSection
+          title="More options"
+          description="Layout and success message"
+        >
+          <div className="space-y-1.5">
+            <Label>Desktop columns</Label>
+            <SegmentedControl
+              ariaLabel="Desktop columns"
+              value={String(s.layoutColumns ?? 1)}
+              onValueChange={(v) =>
+                onUpdateSettings({ layoutColumns: Number(v) as 1 | 2 | 3 })
+              }
+              options={[
+                { value: '1', label: '1 column' },
+                { value: '2', label: '2 columns' },
+                { value: '3', label: '3 columns' },
+              ]}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Mobile columns</Label>
+            <SegmentedControl
+              ariaLabel="Mobile columns"
+              value={String(s.mobileLayoutColumns ?? 1)}
+              onValueChange={(v) =>
+                onUpdateSettings({ mobileLayoutColumns: Number(v) as 1 | 2 })
+              }
+              options={[
+                { value: '1', label: '1 column' },
+                { value: '2', label: '2 columns' },
+              ]}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Form width</Label>
+            <select
+              className="h-11 w-full rounded-xl border border-[#E5E9F2] bg-white px-3 text-sm"
+              value={s.formWidth ?? 'medium'}
+              onChange={(e) =>
+                onUpdateSettings({
+                  formWidth: e.target.value as
+                    'narrow' | 'medium' | 'wide' | 'full',
+                })
+              }
+            >
+              <option value="narrow">Narrow</option>
+              <option value="medium">Medium</option>
+              <option value="wide">Wide</option>
+              <option value="full">Full width</option>
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Success message</Label>
+            <textarea
+              className="min-h-20 w-full rounded-xl border border-[#E5E9F2] px-3 py-2 text-sm"
+              value={s.successMessage ?? ''}
+              onChange={(e) =>
+                onUpdateSettings(
+                  { successMessage: e.target.value },
+                  'settings.successMessage',
+                )
+              }
+              placeholder="Thanks! We received your response."
+            />
+          </div>
+        </SimpleSection>
       </div>
     </div>
   );
@@ -1317,7 +1238,7 @@ export function BuilderPropertiesPanel({
     <aside className="dark:border-border dark:bg-card flex h-full min-h-0 flex-col rounded-xl border border-[#E5E9F2] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
       <div className="flex items-center justify-between border-b border-[#E5E9F2] px-4 py-3">
         <h2 className="text-[15px] font-semibold text-[#17213D]">
-          Field Properties
+          {selectedItem ? 'Edit selected' : 'Form settings'}
         </h2>
         <button
           type="button"

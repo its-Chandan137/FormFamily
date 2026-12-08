@@ -10,7 +10,6 @@ async function resetDemo(page: Page) {
   if (await confirm.isVisible().catch(() => false)) {
     await confirm.click();
   } else {
-    // fallback: dialog may be role dialog
     const confirm2 = page
       .getByRole('dialog')
       .getByRole('button', { name: /^Reset$/ });
@@ -46,7 +45,6 @@ async function dragLocatorToLocator(
 
 async function openRowActions(page: Page, rowName: RegExp | string) {
   const row = page.getByRole('row', { name: rowName }).first();
-  // actions trigger is the icon-only ghost button (MoreHorizontal) in the row
   await row.locator('button').last().click();
 }
 
@@ -64,18 +62,21 @@ test.describe.serial('Part 2 required flows', () => {
     await expect(
       page.getByRole('heading', { name: 'E2E Blank Form', level: 1 }).first(),
     ).toBeVisible();
-    const canvasCard = page
-      .locator('div:has(> div > h3:text-is("Canvas"))')
-      .first();
     const canvasDrop = page.getByText('Drop fields or elements here').first();
     await expect(canvasDrop).toBeVisible();
 
-    const paletteItem = page.getByLabel('Drag Email to canvas or click to add');
+    const paletteItem = page
+      .getByLabel(/Drag .*Email.* to canvas or click to add/i)
+      .first();
     await dragLocatorToLocator(page, paletteItem, canvasDrop);
 
-    await expect(page.getByText('email • key: email').first()).toBeVisible({
-      timeout: 10000,
-    });
+    await expect(
+      page
+        .locator(
+          '[data-canvas-item-id="email"], [data-canvas-item-id*="email"]',
+        )
+        .first(),
+    ).toBeVisible({ timeout: 10000 });
     await expect(page.getByText('Drop fields or elements here')).toHaveCount(0);
   });
 
@@ -112,9 +113,8 @@ test.describe.serial('Part 2 required flows', () => {
     await expect(page.getByText(/Published v3/i).first()).toBeVisible({
       timeout: 15000,
     });
-    await page.waitForTimeout(500); // allow debounced localStorage persist to flush before full navigations
+    await page.waitForTimeout(500);
 
-    // Frontend should be published (v3) with github_url as its own field
     await page.goto('/forms');
     await openRowActions(page, /Frontend Developer/);
     await page.getByRole('menuitem', { name: /Open builder/i }).click();
@@ -122,18 +122,20 @@ test.describe.serial('Part 2 required flows', () => {
       page.getByRole('heading', { name: 'Frontend Developer', exact: true }),
     ).toBeVisible();
     await expect(page.getByText('Up to date')).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText('github_url').first()).toBeVisible();
+    await expect(
+      page.getByText(/GitHub URL|github_url/i).first(),
+    ).toBeVisible();
 
-    // Backend should inherit github_url (conflict merged) and no longer own it as conflicting copy
     await page.goto('/forms');
     await openRowActions(page, /Backend Developer/);
     await page.getByRole('menuitem', { name: /Open builder/i }).click();
     await expect(
       page.getByRole('heading', { name: 'Backend Developer', exact: true }),
     ).toBeVisible();
-    await expect(page.getByText('github_url').first()).toBeVisible();
+    await expect(
+      page.getByText(/GitHub URL|github_url/i).first(),
+    ).toBeVisible();
 
-    // DevOps should still resolve (inherits through Backend)
     await page.goto('/forms');
     await openRowActions(page, /DevOps Engineer/);
     await page.getByRole('menuitem', { name: /Open builder/i }).click();
@@ -141,7 +143,6 @@ test.describe.serial('Part 2 required flows', () => {
       page.getByRole('heading', { name: 'DevOps Engineer', exact: true }),
     ).toBeVisible();
 
-    // QA should be affected by Frontend publish and resolve
     await page.goto('/forms');
     await openRowActions(page, /QA Engineer/);
     await page.getByRole('menuitem', { name: /Open builder/i }).click();
@@ -197,7 +198,6 @@ test.describe.serial('Part 2 required flows', () => {
     await page.getByLabel(/Current CTC/i).fill('100');
     await page.getByLabel(/Expected CTC/i).fill('120');
 
-    // Notice Period select (shadcn/ui)
     await page.getByLabel(/Notice Period/i).click();
     await page.getByRole('option', { name: /30 days/i }).click();
 

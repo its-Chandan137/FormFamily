@@ -19,14 +19,7 @@ import {
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { nanoid } from 'nanoid';
 import { toast } from 'sonner';
-import {
-  ArrowLeft,
-  Eye,
-  History,
-  MoreHorizontal,
-  Redo2,
-  Save,
-} from 'lucide-react';
+import { ArrowLeft, Eye, History, MoreHorizontal, Save } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -68,7 +61,6 @@ import {
   findPublishKeyConflicts,
   getDraftResolutionChain,
   getFormStatus,
-  getFormStatusLabel,
   getPublishedContent,
   publishFormWithPropagation,
   resolveForm,
@@ -100,7 +92,6 @@ import {
 import { CreateChildDialog } from '@/components/family/CreateChildDialog';
 import { DetachDialog } from '@/components/family/DetachDialog';
 import { DeleteFormDialog } from '@/components/family/DeleteFormDialog';
-import { FormRenderer } from '@/components/renderer/FormRenderer';
 import {
   clone,
   ensureDraft,
@@ -1178,7 +1169,7 @@ export function BuilderEditor({ formId }: { formId: string }) {
                   {form.name}
                 </h1>
                 <p className="text-sm text-[#75809A]">
-                  Build your form with ease
+                  Add questions, customize them, and publish when ready.
                 </p>
               </div>
             </div>
@@ -1209,7 +1200,7 @@ export function BuilderEditor({ formId }: { formId: string }) {
               className="h-10 gap-2 bg-[#5945F5] text-white hover:bg-[#4A39D6]"
               onClick={startPublish}
             >
-              Publish Form
+              Publish
             </Button>
             <Button
               type="button"

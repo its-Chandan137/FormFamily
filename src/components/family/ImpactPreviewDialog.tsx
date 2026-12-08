@@ -82,7 +82,7 @@ export function ImpactPreviewDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Review publish impact</DialogTitle>
+          <DialogTitle>Publish impact preview</DialogTitle>
           <DialogDescription>
             Publishing this parent form can affect inheriting child forms.
             Review the changes and choose how they should be applied.
