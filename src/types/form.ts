@@ -81,6 +81,8 @@ export interface Form {
   orgId: string;
   parentFormId: string | null;
   name: string;
+  /** Display name for the family. Stored on the root form; falls back to root name. */
+  familyName?: string | null;
   slug: string;
   publishedVersionId: string | null;
 }

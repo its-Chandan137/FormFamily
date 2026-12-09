@@ -874,7 +874,7 @@ function InheritedProperties({
           <div>
             <div className="text-sm font-semibold text-[#17213D]">{label}</div>
             <div className="text-xs text-[#75809A]">
-              From parent form · {friendlyTypeLabel(type)}
+              From parent form Â· {friendlyTypeLabel(type)}
             </div>
           </div>
         </div>
@@ -1094,6 +1094,11 @@ function InheritedProperties({
 function FormSettingsPanel({
   draft,
   onUpdateSettings,
+  formName,
+  familyName,
+  isRoot,
+  onRenameForm,
+  onRenameFamily,
   onAddStep,
   onUpdateStep,
   onRemoveStep,
@@ -1103,6 +1108,11 @@ function FormSettingsPanel({
     patch: Partial<FormContent['settings']>,
     coalesceKey?: string,
   ) => void;
+  formName: string;
+  familyName: string;
+  isRoot: boolean;
+  onRenameForm: (name: string) => void;
+  onRenameFamily: (name: string) => void;
   onAddStep?: () => void;
   onUpdateStep?: (
     stepId: string,
@@ -1111,6 +1121,36 @@ function FormSettingsPanel({
   onRemoveStep?: (stepId: string) => void;
 }) {
   const s = draft.settings;
+  const [localFormName, setLocalFormName] = useState(formName);
+  const [localFamilyName, setLocalFamilyName] = useState(familyName);
+  const [editingFormName, setEditingFormName] = useState(false);
+  const [editingFamilyName, setEditingFamilyName] = useState(false);
+
+  if (!editingFormName && localFormName !== formName)
+    setLocalFormName(formName);
+  if (!editingFamilyName && localFamilyName !== familyName)
+    setLocalFamilyName(familyName);
+
+  const commitFormName = () => {
+    setEditingFormName(false);
+    const trimmed = localFormName.trim();
+    if (!trimmed) {
+      setLocalFormName(formName);
+      return;
+    }
+    if (trimmed !== formName) onRenameForm(trimmed);
+  };
+
+  const commitFamilyName = () => {
+    setEditingFamilyName(false);
+    const trimmed = localFamilyName.trim();
+    if (!trimmed) {
+      setLocalFamilyName(familyName);
+      return;
+    }
+    if (trimmed !== familyName) onRenameFamily(trimmed);
+  };
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="border-b border-[#E5E9F2] px-4 py-4">
@@ -1128,7 +1168,47 @@ function FormSettingsPanel({
       </div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
         <div className="space-y-1.5">
-          <Label>Form title</Label>
+          <Label>Form name</Label>
+          <Input
+            className="h-11 border-[#E5E9F2]"
+            value={localFormName}
+            onChange={(e) => {
+              setEditingFormName(true);
+              setLocalFormName(e.target.value);
+            }}
+            onBlur={commitFormName}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+            }}
+            placeholder="Form name"
+          />
+          <p className="text-xs text-[#75809A]">
+            This is the name shown in the dashboard and family graph.
+          </p>
+        </div>
+        <div className="space-y-1.5">
+          <Label>Family name</Label>
+          <Input
+            className="h-11 border-[#E5E9F2]"
+            value={localFamilyName}
+            onChange={(e) => {
+              setEditingFamilyName(true);
+              setLocalFamilyName(e.target.value);
+            }}
+            onBlur={commitFamilyName}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+            }}
+            placeholder="Family name"
+          />
+          <p className="text-xs text-[#75809A]">
+            {isRoot
+              ? 'Family name is stored on this root form and can differ from the form name.'
+              : 'Editing this updates the family name on the root form.'}
+          </p>
+        </div>
+        <div className="space-y-1.5">
+          <Label>Public form title</Label>
           <Input
             className="h-11 border-[#E5E9F2]"
             value={s.title ?? ''}
@@ -1310,6 +1390,11 @@ export function BuilderPropertiesPanel({
   onUpdateStep,
   onRemoveStep,
   onSetItemStepId,
+  formName,
+  familyName,
+  isRoot,
+  onRenameForm,
+  onRenameFamily,
 }: {
   form: FormRecord;
   draft: FormContent;
@@ -1351,6 +1436,11 @@ export function BuilderPropertiesPanel({
     kind: 'field' | 'element',
     stepId: string | undefined,
   ) => void;
+  formName: string;
+  familyName: string;
+  isRoot: boolean;
+  onRenameForm: (name: string) => void;
+  onRenameFamily: (name: string) => void;
 }) {
   const isOwn = selectedItem
     ? selectedItem.kind === 'field'
@@ -1379,6 +1469,11 @@ export function BuilderPropertiesPanel({
         <FormSettingsPanel
           draft={draft}
           onUpdateSettings={onUpdateSettings}
+          formName={formName}
+          familyName={familyName}
+          isRoot={isRoot}
+          onRenameForm={onRenameForm}
+          onRenameFamily={onRenameFamily}
           onAddStep={onAddStep}
           onUpdateStep={onUpdateStep}
           onRemoveStep={onRemoveStep}

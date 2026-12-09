@@ -39,6 +39,10 @@ export interface FormsRepository {
   getBySlug(slug: string): Promise<FormRecord | null>;
   create(input: CreateFormInput): Promise<FormRecord>;
   updateDraft(formId: string, draft: FormContent): Promise<FormRecord>;
+  updateMeta(
+    formId: string,
+    patch: { name?: string; familyName?: string | null },
+  ): Promise<FormRecord>;
   save(form: FormRecord): Promise<FormRecord>;
   saveMany(forms: FormRecord[]): Promise<FormRecord[]>;
   publish(
@@ -138,6 +142,30 @@ export function createInMemoryFormsRepository(
         const updated: FormRecord = {
           ...store[idx],
           draft: clone(draft),
+          updatedAt: new Date().toISOString(),
+        };
+        store = store.map((f) => (f.id === formId ? updated : f));
+        return clone(updated);
+      });
+    },
+    async updateMeta(formId, patch) {
+      return withDelay(() => {
+        const idx = store.findIndex((f) => f.id === formId);
+        if (idx === -1) throw new Error('Form not found');
+        const name =
+          patch.name !== undefined ? patch.name.trim() : store[idx].name;
+        if (!name) throw new Error('Name is required');
+        const familyName =
+          patch.familyName !== undefined
+            ? (patch.familyName?.trim() ?? '')
+            : undefined;
+        if (patch.familyName !== undefined && !familyName) {
+          throw new Error('Family name is required');
+        }
+        const updated: FormRecord = {
+          ...store[idx],
+          ...(patch.name !== undefined ? { name } : {}),
+          ...(patch.familyName !== undefined ? { familyName } : {}),
           updatedAt: new Date().toISOString(),
         };
         store = store.map((f) => (f.id === formId ? updated : f));

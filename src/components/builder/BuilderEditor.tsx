@@ -283,6 +283,21 @@ export function BuilderEditor({ formId }: { formId: string }) {
   const uiError = useAppSelector((s) => s.ui.error);
   const form = forms.find((f) => f.id === formId) ?? null;
   const draft = builder.initializedFormId === formId ? builder.present : null;
+  const familyRoot = useMemo(() => {
+    if (!form) return null;
+    const byId = new Map(forms.map((f) => [f.id, f]));
+    let cur: FormRecord | undefined = form;
+    const seen = new Set<string>();
+    while (
+      cur?.parentFormId &&
+      byId.has(cur.parentFormId) &&
+      !seen.has(cur.id)
+    ) {
+      seen.add(cur.id);
+      cur = byId.get(cur.parentFormId);
+    }
+    return cur ?? form;
+  }, [form, forms]);
 
   const [activeId, setActiveId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
@@ -871,6 +886,37 @@ export function BuilderEditor({ formId }: { formId: string }) {
     );
   };
 
+  const renameForm = async (name: string) => {
+    if (!form) return;
+    const trimmed = name.trim();
+    if (!trimmed || trimmed === form.name) return;
+    try {
+      const updated = await formsRepository.updateMeta(form.id, {
+        name: trimmed,
+      });
+      dispatch(upsertForm(updated as any));
+      toast.success('Form name updated');
+    } catch (e: any) {
+      toast.error(e?.message || 'Failed to rename form');
+    }
+  };
+
+  const renameFamily = async (name: string) => {
+    if (!familyRoot) return;
+    const trimmed = name.trim();
+    const currentFamilyName = familyRoot.familyName ?? familyRoot.name;
+    if (!trimmed || trimmed === currentFamilyName) return;
+    try {
+      const updated = await formsRepository.updateMeta(familyRoot.id, {
+        familyName: trimmed,
+      });
+      dispatch(upsertForm(updated as any));
+      toast.success('Family name updated');
+    } catch (e: any) {
+      toast.error(e?.message || 'Failed to rename family');
+    }
+  };
+
   const updateSteps = (steps: FormContent['steps']) => {
     if (!draft) return;
     applyEdit({ ...draft, steps });
@@ -1407,6 +1453,13 @@ export function BuilderEditor({ formId }: { formId: string }) {
                 onUpdateStep={updateStep}
                 onRemoveStep={removeStep}
                 onSetItemStepId={setItemStepId}
+                formName={form.name}
+                familyName={
+                  familyRoot?.familyName ?? familyRoot?.name ?? form.name
+                }
+                isRoot={!form.parentFormId}
+                onRenameForm={(name) => void renameForm(name)}
+                onRenameFamily={(name) => void renameFamily(name)}
               />
             </div>
           </div>
@@ -1456,6 +1509,13 @@ export function BuilderEditor({ formId }: { formId: string }) {
               onUpdateStep={updateStep}
               onRemoveStep={removeStep}
               onSetItemStepId={setItemStepId}
+              formName={form.name}
+              familyName={
+                familyRoot?.familyName ?? familyRoot?.name ?? form.name
+              }
+              isRoot={!form.parentFormId}
+              onRenameForm={(name) => void renameForm(name)}
+              onRenameFamily={(name) => void renameFamily(name)}
             />
           </div>
         </SheetContent>
