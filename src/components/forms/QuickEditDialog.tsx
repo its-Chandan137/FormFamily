@@ -154,8 +154,28 @@ function QuickEditBody({
 }) {
   const dispatch = useAppDispatch();
   const [draft, setDraft] = useState<FormContent>(() => ensureDraft(form));
+  const [name, setName] = useState(form.name);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+
+  const isRoot = !form.parentFormId;
+  const root = isRoot
+    ? form
+    : (() => {
+        const byId = new Map(forms.map((f) => [f.id, f]));
+        let cur: FormRecord | undefined = form;
+        const seen = new Set<string>();
+        while (
+          cur?.parentFormId &&
+          byId.has(cur.parentFormId) &&
+          !seen.has(cur.id)
+        ) {
+          seen.add(cur.id);
+          cur = byId.get(cur.parentFormId);
+        }
+        return cur ?? form;
+      })();
+  const [familyName, setFamilyName] = useState(root.familyName ?? root.name);
 
   const resolved = useMemo(() => {
     try {
@@ -173,10 +193,43 @@ function QuickEditBody({
   };
 
   const onSave = async () => {
+    const trimmedName = name.trim();
+    const trimmedFamilyName = familyName.trim();
+    if (!trimmedName) {
+      toast.error('Form name is required');
+      return;
+    }
+    if (!trimmedFamilyName) {
+      toast.error('Family name is required');
+      return;
+    }
+    const nameChanged = trimmedName !== form.name;
+    const familyChanged = trimmedFamilyName !== (root.familyName ?? root.name);
+    const draftChanged =
+      JSON.stringify(draft) !== JSON.stringify(ensureDraft(form));
+    if (!nameChanged && !familyChanged && !draftChanged) {
+      onOpenChange(false);
+      return;
+    }
     setSaving(true);
     try {
-      const updated = await formsRepository.updateDraft(form.id, draft);
-      dispatch(upsertForm(updated as any));
+      if (familyChanged) {
+        const updatedRoot = await formsRepository.updateMeta(root.id, {
+          familyName: trimmedFamilyName,
+        });
+        dispatch(upsertForm(updatedRoot as any));
+      }
+      let latest: FormRecord = form;
+      if (nameChanged) {
+        latest = await formsRepository.updateMeta(form.id, {
+          name: trimmedName,
+        });
+        dispatch(upsertForm(latest as any));
+      }
+      if (draftChanged) {
+        latest = await formsRepository.updateDraft(form.id, draft);
+        dispatch(upsertForm(latest as any));
+      }
       toast.success('Quick edits saved');
       setDirty(false);
       onOpenChange(false);
@@ -195,186 +248,245 @@ function QuickEditBody({
           Quick edit — {form.name}
         </DialogTitle>
         <DialogDescription>
-          Edit text, logo, and field positions directly. For full builder
-          controls, open the form builder.
+          Edit form details, text, logo, and field positions directly. For full
+          builder controls, open the form builder.
         </DialogDescription>
       </DialogHeader>
 
       <ScrollArea className="max-h-[calc(85vh-180px)] px-6 pb-2">
-        {!resolved ? (
-          <div className="text-muted-foreground py-10 text-center text-sm">
-            Unable to load form draft.
-          </div>
-        ) : items.length === 0 ? (
-          <div className="text-muted-foreground py-10 text-center text-sm">
-            This form has no fields yet.
-          </div>
-        ) : (
-          <div className="space-y-3 py-2">
-            {items.map((item, idx) => {
-              const id = getItemId(item);
-              const isOwn = isOwnCanvasItem(item, form.id);
-              const locked = item.kind === 'field' && item.field.locked;
-              const movable = canMove(item);
-              const editableText = canEditText(item);
-              const textLabel = getTextLabel(item);
-              const textValue = getTextValue(item);
-              const kindLabel =
-                item.kind === 'field' ? item.field.type : item.element.type;
-              return (
-                <div
-                  key={`${id}-${idx}`}
-                  className="border-border bg-surface rounded-lg border p-3"
+        <div className="space-y-4 py-2">
+          <div className="border-border bg-surface space-y-3 rounded-lg border p-3">
+            <div>
+              <p className="text-sm font-medium">Form details</p>
+              <p className="text-muted-foreground text-xs">
+                Rename this form or the whole family.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label
+                htmlFor="qe-form-name"
+                className="text-muted-foreground text-xs"
+              >
+                Form name
+              </Label>
+              <Input
+                id="qe-form-name"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setDirty(true);
+                }}
+                placeholder="Form name"
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label
+                  htmlFor="qe-family-name"
+                  className="text-muted-foreground text-xs"
                 >
-                  <div className="mb-2 flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate text-sm font-medium">
-                          {resolvedItemLabel(item)}
-                        </span>
-                        <Badge
-                          variant="outline"
-                          dot={false}
-                          className="h-5 px-1.5 text-[11px]"
+                  Family name
+                </Label>
+                <Input
+                  id="qe-family-name"
+                  value={familyName}
+                  onChange={(e) => {
+                    setFamilyName(e.target.value);
+                    setDirty(true);
+                  }}
+                  placeholder="Family name"
+                />
+                <p className="text-muted-foreground text-[11px]">
+                  {isRoot
+                    ? 'Stored on this root form. It can be different from the form name.'
+                    : `Updates the family name on the root form (“${root.name}”).`}
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-muted-foreground text-xs">Role</Label>
+                <div className="border-input bg-muted/40 text-foreground flex h-9 items-center rounded-md border px-3 text-sm">
+                  {isRoot ? 'Root form' : 'Child form'}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {!resolved ? (
+            <div className="text-muted-foreground py-10 text-center text-sm">
+              Unable to load form draft.
+            </div>
+          ) : items.length === 0 ? (
+            <div className="text-muted-foreground py-6 text-center text-sm">
+              This form has no fields yet.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {items.map((item, idx) => {
+                const id = getItemId(item);
+                const isOwn = isOwnCanvasItem(item, form.id);
+                const locked = item.kind === 'field' && item.field.locked;
+                const movable = canMove(item);
+                const editableText = canEditText(item);
+                const textLabel = getTextLabel(item);
+                const textValue = getTextValue(item);
+                const kindLabel =
+                  item.kind === 'field' ? item.field.type : item.element.type;
+                return (
+                  <div
+                    key={`${id}-${idx}`}
+                    className="border-border bg-surface rounded-lg border p-3"
+                  >
+                    <div className="mb-2 flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate text-sm font-medium">
+                            {resolvedItemLabel(item)}
+                          </span>
+                          <Badge
+                            variant="outline"
+                            dot={false}
+                            className="h-5 px-1.5 text-[11px]"
+                          >
+                            {kindLabel}
+                          </Badge>
+                          {!isOwn ? (
+                            <Badge
+                              variant="outline"
+                              dot={false}
+                              className="h-5 px-1.5 text-[11px]"
+                            >
+                              Inherited
+                            </Badge>
+                          ) : null}
+                          {locked ? (
+                            <Badge
+                              variant="outline"
+                              dot={false}
+                              className="h-5 px-1.5 text-[11px]"
+                            >
+                              Locked
+                            </Badge>
+                          ) : null}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Move ${resolvedItemLabel(item)} up`}
+                          disabled={!movable || idx === 0}
+                          onClick={() =>
+                            updateDraft(moveItem(draft, items, id, -1, form.id))
+                          }
                         >
-                          {kindLabel}
-                        </Badge>
-                        {!isOwn ? (
-                          <Badge
-                            variant="outline"
-                            dot={false}
-                            className="h-5 px-1.5 text-[11px]"
-                          >
-                            Inherited
-                          </Badge>
-                        ) : null}
-                        {locked ? (
-                          <Badge
-                            variant="outline"
-                            dot={false}
-                            className="h-5 px-1.5 text-[11px]"
-                          >
-                            Locked
-                          </Badge>
-                        ) : null}
+                          <ArrowUp className="size-4" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Move ${resolvedItemLabel(item)} down`}
+                          disabled={!movable || idx === items.length - 1}
+                          onClick={() =>
+                            updateDraft(moveItem(draft, items, id, 1, form.id))
+                          }
+                        >
+                          <ArrowDown className="size-4" />
+                        </Button>
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Move ${resolvedItemLabel(item)} up`}
-                        disabled={!movable || idx === 0}
-                        onClick={() =>
-                          updateDraft(moveItem(draft, items, id, -1, form.id))
-                        }
-                      >
-                        <ArrowUp className="size-4" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Move ${resolvedItemLabel(item)} down`}
-                        disabled={!movable || idx === items.length - 1}
-                        onClick={() =>
-                          updateDraft(moveItem(draft, items, id, 1, form.id))
-                        }
-                      >
-                        <ArrowDown className="size-4" />
-                      </Button>
-                    </div>
-                  </div>
 
-                  {editableText ? (
-                    <div className="space-y-1.5">
-                      <Label
-                        htmlFor={`qe-${id}`}
-                        className="text-muted-foreground text-xs"
-                      >
-                        <span className="inline-flex items-center gap-1">
-                          {item.kind !== 'field' &&
-                          item.element.type === 'logo' ? (
-                            <ImageIcon className="size-3.5" />
-                          ) : (
-                            <Type className="size-3.5" />
-                          )}
-                          {textLabel}
-                        </span>
-                      </Label>
-                      {item.kind !== 'field' &&
-                      item.element.type === 'richtext' ? (
-                        <RichTextEditor
-                          value={textValue}
-                          onChange={(html) =>
-                            updateDraft(setItemText(draft, item, html))
-                          }
-                        />
-                      ) : (
-                        <Input
-                          id={`qe-${id}`}
-                          value={textValue}
-                          onChange={(e) =>
-                            updateDraft(
-                              setItemText(draft, item, e.target.value),
-                            )
-                          }
-                          placeholder={textLabel}
-                        />
-                      )}
-                      {item.kind !== 'field' && item.element.type === 'logo' ? (
-                        <div className="space-y-1.5 pt-1">
-                          <Label
-                            htmlFor={`qe-${id}-alt`}
-                            className="text-muted-foreground text-xs"
-                          >
-                            Alt text
-                          </Label>
-                          <Input
-                            id={`qe-${id}-alt`}
-                            value={String(
-                              (item.element.props as any).alt ?? '',
+                    {editableText ? (
+                      <div className="space-y-1.5">
+                        <Label
+                          htmlFor={`qe-${id}`}
+                          className="text-muted-foreground text-xs"
+                        >
+                          <span className="inline-flex items-center gap-1">
+                            {item.kind !== 'field' &&
+                            item.element.type === 'logo' ? (
+                              <ImageIcon className="size-3.5" />
+                            ) : (
+                              <Type className="size-3.5" />
                             )}
-                            onChange={(e) => {
-                              const next = clone(draft);
-                              const own = next.elements.find(
-                                (x) => x.id === id,
-                              );
-                              if (own) {
-                                own.props.alt = e.target.value;
-                              } else {
-                                next.elementOverrides = {
-                                  ...(next.elementOverrides ?? {}),
-                                };
-                                const prev = next.elementOverrides[id] ?? {};
-                                next.elementOverrides[id] = {
-                                  ...prev,
-                                  props: {
-                                    ...(prev.props ?? {}),
-                                    alt: e.target.value,
-                                  } as any,
-                                };
-                              }
-                              updateDraft(next);
-                            }}
-                            placeholder="Logo alt text"
+                            {textLabel}
+                          </span>
+                        </Label>
+                        {item.kind !== 'field' &&
+                        item.element.type === 'richtext' ? (
+                          <RichTextEditor
+                            value={textValue}
+                            onChange={(html) =>
+                              updateDraft(setItemText(draft, item, html))
+                            }
                           />
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : (
-                    <p className="text-muted-foreground text-xs">
-                      {item.kind === 'field' && item.field.origin !== 'own'
-                        ? 'Inherited field text is controlled by parent; you can reposition it here if unlocked.'
-                        : 'No quick text edit available for this item.'}
-                    </p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
+                        ) : (
+                          <Input
+                            id={`qe-${id}`}
+                            value={textValue}
+                            onChange={(e) =>
+                              updateDraft(
+                                setItemText(draft, item, e.target.value),
+                              )
+                            }
+                            placeholder={textLabel}
+                          />
+                        )}
+                        {item.kind !== 'field' &&
+                        item.element.type === 'logo' ? (
+                          <div className="space-y-1.5 pt-1">
+                            <Label
+                              htmlFor={`qe-${id}-alt`}
+                              className="text-muted-foreground text-xs"
+                            >
+                              Alt text
+                            </Label>
+                            <Input
+                              id={`qe-${id}-alt`}
+                              value={String(
+                                (item.element.props as any).alt ?? '',
+                              )}
+                              onChange={(e) => {
+                                const next = clone(draft);
+                                const own = next.elements.find(
+                                  (x) => x.id === id,
+                                );
+                                if (own) {
+                                  own.props.alt = e.target.value;
+                                } else {
+                                  next.elementOverrides = {
+                                    ...(next.elementOverrides ?? {}),
+                                  };
+                                  const prev = next.elementOverrides[id] ?? {};
+                                  next.elementOverrides[id] = {
+                                    ...prev,
+                                    props: {
+                                      ...(prev.props ?? {}),
+                                      alt: e.target.value,
+                                    } as any,
+                                  };
+                                }
+                                updateDraft(next);
+                              }}
+                              placeholder="Logo alt text"
+                            />
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <p className="text-muted-foreground text-xs">
+                        {item.kind === 'field' && item.field.origin !== 'own'
+                          ? 'Inherited field text is controlled by parent; you can reposition it here if unlocked.'
+                          : 'No quick text edit available for this item.'}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </ScrollArea>
 
       <DialogFooter className="px-6 py-4 sm:justify-between">
@@ -389,7 +501,7 @@ function QuickEditBody({
           >
             Cancel
           </Button>
-          <Button onClick={() => void onSave()} disabled={!dirty || saving}>
+          <Button onClick={() => void onSave()} disabled={saving}>
             {saving ? <Loader2 className="size-4 animate-spin" /> : null}
             Save changes
           </Button>

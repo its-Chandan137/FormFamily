@@ -43,6 +43,19 @@ export const updateFormDraft = createAsyncThunk(
   },
 );
 
+export const updateFormMeta = createAsyncThunk(
+  'forms/updateMeta',
+  async ({
+    formId,
+    patch,
+  }: {
+    formId: string;
+    patch: { name?: string; familyName?: string | null };
+  }) => {
+    return formsRepository.updateMeta(formId, patch);
+  },
+);
+
 export const publishFormRecord = createAsyncThunk(
   'forms/publish',
   async ({ formId }: { formId: string }) => {
@@ -114,6 +127,10 @@ const formsSlice = createSlice({
         state.items.push(action.payload);
       })
       .addCase(updateFormDraft.fulfilled, (state, action) => {
+        const idx = state.items.findIndex((f) => f.id === action.payload.id);
+        if (idx !== -1) state.items[idx] = action.payload;
+      })
+      .addCase(updateFormMeta.fulfilled, (state, action) => {
         const idx = state.items.findIndex((f) => f.id === action.payload.id);
         if (idx !== -1) state.items[idx] = action.payload;
       })

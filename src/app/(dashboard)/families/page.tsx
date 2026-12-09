@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -432,7 +432,7 @@ export default function FamiliesPage() {
               <SelectItem value="all">All families</SelectItem>
               {roots.map((r) => (
                 <SelectItem key={r.id} value={r.id}>
-                  {r.name}
+                  {r.familyName ?? r.name}
                 </SelectItem>
               ))}
             </SelectContent>

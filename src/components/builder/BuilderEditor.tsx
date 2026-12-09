@@ -283,6 +283,21 @@ export function BuilderEditor({ formId }: { formId: string }) {
   const uiError = useAppSelector((s) => s.ui.error);
   const form = forms.find((f) => f.id === formId) ?? null;
   const draft = builder.initializedFormId === formId ? builder.present : null;
+  const familyRoot = useMemo(() => {
+    if (!form) return null;
+    const byId = new Map(forms.map((f) => [f.id, f]));
+    let cur: FormRecord | undefined = form;
+    const seen = new Set<string>();
+    while (
+      cur?.parentFormId &&
+      byId.has(cur.parentFormId) &&
+      !seen.has(cur.id)
+    ) {
+      seen.add(cur.id);
+      cur = byId.get(cur.parentFormId);
+    }
+    return cur ?? form;
+  }, [form, forms]);
 
   const [activeId, setActiveId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
@@ -871,6 +886,93 @@ export function BuilderEditor({ formId }: { formId: string }) {
     );
   };
 
+  const renameForm = async (name: string) => {
+    if (!form) return;
+    const trimmed = name.trim();
+    if (!trimmed || trimmed === form.name) return;
+    try {
+      const updated = await formsRepository.updateMeta(form.id, {
+        name: trimmed,
+      });
+      dispatch(upsertForm(updated as any));
+      toast.success('Form name updated');
+    } catch (e: any) {
+      toast.error(e?.message || 'Failed to rename form');
+    }
+  };
+
+  const renameFamily = async (name: string) => {
+    if (!familyRoot) return;
+    const trimmed = name.trim();
+    const currentFamilyName = familyRoot.familyName ?? familyRoot.name;
+    if (!trimmed || trimmed === currentFamilyName) return;
+    try {
+      const updated = await formsRepository.updateMeta(familyRoot.id, {
+        familyName: trimmed,
+      });
+      dispatch(upsertForm(updated as any));
+      toast.success('Family name updated');
+    } catch (e: any) {
+      toast.error(e?.message || 'Failed to rename family');
+    }
+  };
+
+  const updateSteps = (steps: FormContent['steps']) => {
+    if (!draft) return;
+    applyEdit({ ...draft, steps });
+  };
+
+  const addStep = () => {
+    if (!draft) return;
+    const steps = draft.steps ?? [];
+    const id = `step_${nanoid(6)}`;
+    const next = clone(draft);
+    next.steps = [...steps, { id, title: `Step ${steps.length + 1}` }];
+    applyEdit(next);
+  };
+
+  const updateStep = (
+    stepId: string,
+    patch: { title?: string; description?: string },
+  ) => {
+    if (!draft) return;
+    const steps = draft.steps ?? [];
+    const next = clone(draft);
+    next.steps = steps.map((s) => (s.id === stepId ? { ...s, ...patch } : s));
+    applyEdit(next);
+  };
+
+  const removeStep = (stepId: string) => {
+    if (!draft) return;
+    const next = clone(draft);
+    next.steps = (next.steps ?? []).filter((s) => s.id !== stepId);
+    // Clear stepId from items that belonged to this step
+    next.ownFields = next.ownFields.map((f) =>
+      f.stepId === stepId ? { ...f, stepId: undefined } : f,
+    );
+    next.elements = next.elements.map((e) =>
+      e.stepId === stepId ? { ...e, stepId: undefined } : e,
+    );
+    applyEdit(next);
+  };
+
+  const setItemStepId = (
+    itemId: string,
+    kind: 'field' | 'element',
+    stepId: string | undefined,
+  ) => {
+    if (!draft) return;
+    const next = clone(draft);
+    if (kind === 'field') {
+      const idx = next.ownFields.findIndex((f) => f.key === itemId);
+      if (idx !== -1) next.ownFields[idx] = { ...next.ownFields[idx], stepId };
+    } else {
+      const idx = next.elements.findIndex((e) => e.id === itemId);
+      if (idx !== -1) next.elements[idx] = { ...next.elements[idx], stepId };
+    }
+    applyEdit(next);
+  };
+
   const selectedItem =
     resolved?.items.find((i) => getItemId(i) === builder.selectedItemId) ??
     null;
@@ -1347,6 +1449,17 @@ export function BuilderEditor({ formId }: { formId: string }) {
                 onUpdateSettings={updateSettings}
                 onClose={() => selectItem(null)}
                 onDuplicateSelected={onDuplicateSelected}
+                onAddStep={addStep}
+                onUpdateStep={updateStep}
+                onRemoveStep={removeStep}
+                onSetItemStepId={setItemStepId}
+                formName={form.name}
+                familyName={
+                  familyRoot?.familyName ?? familyRoot?.name ?? form.name
+                }
+                isRoot={!form.parentFormId}
+                onRenameForm={(name) => void renameForm(name)}
+                onRenameFamily={(name) => void renameFamily(name)}
               />
             </div>
           </div>
@@ -1392,6 +1505,17 @@ export function BuilderEditor({ formId }: { formId: string }) {
                 setPropertiesSheetOpen(false);
               }}
               onDuplicateSelected={onDuplicateSelected}
+              onAddStep={addStep}
+              onUpdateStep={updateStep}
+              onRemoveStep={removeStep}
+              onSetItemStepId={setItemStepId}
+              formName={form.name}
+              familyName={
+                familyRoot?.familyName ?? familyRoot?.name ?? form.name
+              }
+              isRoot={!form.parentFormId}
+              onRenameForm={(name) => void renameForm(name)}
+              onRenameFamily={(name) => void renameFamily(name)}
             />
           </div>
         </SheetContent>

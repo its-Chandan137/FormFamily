@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Stepper } from '@/components/shared/Stepper';
 import { cn } from '@/lib/utils';
 
 export interface FormRendererProps {
@@ -61,6 +62,11 @@ export function FormRenderer({
 }: FormRendererProps) {
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [currentStepIndex, setCurrentStepIndex] = useState(0);
+
+  const steps =
+    resolved.steps && resolved.steps.length > 1 ? resolved.steps : null;
+  const currentStep = steps ? steps[currentStepIndex] : null;
 
   const setValue = (key: string, value: unknown) => {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -723,6 +729,20 @@ export function FormRenderer({
             ? 'max-w-none'
             : 'max-w-2xl';
 
+  // Filter items by current step if steps are defined
+  const stepItems =
+    steps && currentStep
+      ? resolved.items.filter((item) => {
+          const sid =
+            item.kind === 'element' ? item.element.stepId : item.field.stepId;
+          // If no stepId, put into first step
+          return (sid ?? steps[0]?.id) === currentStep.id;
+        })
+      : resolved.items;
+
+  const isFirstStep = !steps || currentStepIndex === 0;
+  const isLastStep = !steps || currentStepIndex === steps.length - 1;
+
   return (
     <form
       onSubmit={handleSubmit}
@@ -740,6 +760,17 @@ export function FormRenderer({
           dangerouslySetInnerHTML={{
             __html: sanitizeHtml(resolved.settings.about),
           }}
+        />
+      ) : null}
+      {steps && steps.length > 0 ? (
+        <Stepper
+          steps={steps.map((s) => ({
+            id: s.id,
+            label: s.title,
+            description: s.description,
+          }))}
+          current={currentStepIndex}
+          className="mb-4"
         />
       ) : null}
       <div
@@ -771,7 +802,7 @@ export function FormRenderer({
           })(),
         )}
       >
-        {resolved.items.map((item, idx) => {
+        {stepItems.map((item, idx) => {
           const renderKey =
             item.kind === 'element'
               ? `el-${item.element.id}-${idx}`
@@ -781,15 +812,41 @@ export function FormRenderer({
             : renderField(item, renderKey);
         })}
       </div>
-      <Button
-        type="submit"
-        disabled={submitting || disableSubmit}
-        className="w-full sm:w-auto"
-      >
-        {submitting
-          ? 'Submitting…'
-          : (submitLabel ?? resolved.settings.submitLabel ?? 'Submit')}
-      </Button>
+      <div className="flex items-center justify-between gap-2">
+        {steps && !isFirstStep ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setCurrentStepIndex((i) => Math.max(0, i - 1))}
+          >
+            Previous
+          </Button>
+        ) : (
+          <span />
+        )}
+        {steps && !isLastStep ? (
+          <Button
+            type="button"
+            onClick={() =>
+              setCurrentStepIndex((i) =>
+                Math.min((steps?.length ?? 1) - 1, i + 1),
+              )
+            }
+          >
+            Next
+          </Button>
+        ) : (
+          <Button
+            type="submit"
+            disabled={submitting || disableSubmit}
+            className="w-full sm:w-auto"
+          >
+            {submitting
+              ? 'Submitting…'
+              : (submitLabel ?? resolved.settings.submitLabel ?? 'Submit')}
+          </Button>
+        )}
+      </div>
     </form>
   );
 }

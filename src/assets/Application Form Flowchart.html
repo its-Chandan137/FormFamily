@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Application Form Flowchart</title>
+<meta name="claude:search" content="An interactive flowchart of a six-page online application form for children of law enforcement officers. It shows every page, question and conditional branch as connected boxes and side-by-side lanes. Click any box to see its exact wording, options, validation and when it appears; a Dev view adds source field IDs and notes. Like a form logic map or a wizard decision tree.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a technical diagram shown to colleagues and a client
+   IDEA a printed form-logic map: pages as stations, questions as boxes, branches as lanes
+   PICTURE the flowchart itself, opening at the top under a modest title
+   COLOUR white ground, ink #101418, warm yellow #ffd84a for decisions only, slate rules
+   TYPE Poppins throughout (user preference), min 13px, line-height 1.5
+   LAYOUT laptop: flow left, sticky detail panel right; phone: one column, panel as bottom sheet */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mute:light-dark(#56616d,#a3adb8);--rule:light-dark(#d5dae0,#2e3640);--card:light-dark(#ffffff,#161c22);--soft:light-dark(#f3f5f7,#1b2229);--dec:light-dark(#ffd84a,#e8c23a);--decink:#101418;--warn:light-dark(#b4451b,#ff9a6b);--ok:light-dark(#1d7a46,#6fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.6 Poppins,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit;line-height:1.5}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding:28px max(4vw,16px) 0}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.15;letter-spacing:-.02em;margin:0 0 8px;font-weight:700;text-wrap:balance}
+.lede{margin:0;max-width:70ch;color:var(--mute);line-height:1.6}
+.stats{display:flex;flex-wrap:wrap;gap:8px 28px;margin:16px 0 0;padding:0;list-style:none}
+.stats b{font-size:22px;font-weight:700;display:block;line-height:1.3}
+.stats span{color:var(--mute);font-size:13px;line-height:1.5}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:20px}
+.rail{display:flex;gap:4px;overflow-x:auto;flex:1 1 420px;padding-bottom:2px}
+.rail a{flex:none;text-decoration:none;color:var(--ink);font-size:13px;line-height:1.5;padding:8px 12px;border:1px solid var(--rule);border-radius:999px;white-space:nowrap}
+.rail a:hover,.rail a:focus-visible{border-color:var(--ink)}
+.rail a i{font-style:normal;color:var(--mute);margin-right:4px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tools input[type=search]{height:44px;border:1px solid var(--rule);border-radius:8px;padding:0 12px;background:var(--card);width:200px;font-size:16px}
+.btn{height:44px;padding:0 14px;border:1px solid var(--rule);border-radius:8px;background:var(--card);cursor:pointer;font-size:14px}
+.btn:hover{border-color:var(--ink)}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+</style>
+<header class="top">
+  <h1>Application form flowchart</h1>
+  <p class="lede">Six pages from sign-in to submission. One answer on page 1, killed or seriously injured in the line of duty, decides which parent questions appear. Click any box for its exact wording, options and rules.</p>
+  <ul class="stats" id="stats"></ul>
+</header>
+<nav class="bar" aria-label="Pages and view options">
+  <div class="rail" id="rail"></div>
+  <div class="tools">
+    <input type="search" id="q" placeholder="Find a question" aria-label="Find a question">
+    <button class="btn" id="fold" type="button">Collapse branches</button>
+    <button class="btn" id="dev" type="button" aria-pressed="false">Dev view</button>
+  </div>
+</nav>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:28px;padding:24px max(4vw,16px) 48px;max-width:1440px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--mute);margin:0 0 20px;line-height:1.5}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:18px;height:12px;border-radius:3px;border:1px solid var(--rule);display:inline-block}
+.page{border:1px solid var(--rule);border-radius:12px;margin:0 0 28px;background:var(--soft)}
+.page>h2{margin:0;padding:14px 18px;font-size:18px;line-height:1.4;font-weight:600;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;border-bottom:1px solid var(--rule)}
+.page>h2 small{font-size:13px;font-weight:400;color:var(--mute)}
+.page>.body{padding:16px 18px 20px}
+.pnum{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:14px;font-weight:600;flex:none}
+.flow{list-style:none;margin:0;padding:0 0 0 18px;position:relative}
+.flow::before{content:"";position:absolute;left:6px;top:8px;bottom:8px;border-left:2px solid var(--rule)}
+.flow>li{position:relative;margin:0 0 10px}
+.flow>li::before{content:"";position:absolute;left:-16px;top:22px;width:12px;border-top:2px solid var(--rule)}
+.node{display:block;width:100%;text-align:left;border:1px solid var(--rule);background:var(--card);border-radius:8px;padding:10px 14px;cursor:pointer;line-height:1.5}
+.node:hover{border-color:var(--ink)}
+.node.sel{outline:2px solid var(--ink);outline-offset:1px}
+.node .lb{font-weight:500;display:block}
+.node .mt{font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:2px}
+.req{color:var(--warn);font-weight:600}
+.node.dec{background:var(--dec);border-color:var(--dec);color:var(--decink)}
+.node.dec .mt{color:#3b3f45}
+.node.sec{background:transparent;border:0;border-bottom:2px solid var(--ink);border-radius:0;padding:6px 0;font-weight:600}
+.node.sec .lb{font-weight:600;font-size:15px}
+.node.info{background:transparent;border-style:dashed}
+.node.info .lb{font-weight:400;color:var(--mute)}
+.node.up{border-width:2px;border-color:var(--ink)}
+.node.unv{border-style:dashed;background:transparent}
+.node.end{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.node.end .mt{color:inherit;opacity:.8}
+.id,.dn{display:none}
+.dev .id{display:inline;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;color:inherit;opacity:.75}
+.dev .dn{display:block;font-size:13px;color:var(--warn);margin-top:4px;line-height:1.5}
+.node.dec .dn{color:#7a2a08}
+.br{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;margin:10px 0 4px}
+.lane{border:1px solid var(--rule);border-radius:10px;background:var(--bg);padding:10px 10px 4px}
+.when{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;border:0;background:transparent;cursor:pointer;padding:4px 2px 8px;font-size:14px;font-weight:600;text-align:left;min-height:44px}
+.when em{font-style:normal;font-weight:400;color:var(--mute);font-size:13px;white-space:nowrap}
+.lane.shut>.flow,.lane.shut>.none{display:none}
+.none{font-size:13px;color:var(--mute);margin:0 0 8px;padding:8px 10px;border:1px dashed var(--rule);border-radius:8px}
+.dim .node:not(.hit){opacity:.35}
+</style>
+<main class="wrap">
+  <div>
+    <div class="legend" aria-label="Legend">
+      <span><i class="sw" style="background:var(--dec);border-color:var(--dec)"></i>Question that opens a branch</span>
+      <span><i class="sw" style="background:var(--card)"></i>Question</span>
+      <span><i class="sw" style="border-style:dashed"></i>Text shown or not verified</span>
+      <span><b class="req">*</b> Required while shown</span>
+    </div>
+    <div id="chart"></div>
+  </div>
+
+<style>
+.panel{position:sticky;top:84px;align-self:start;border:1px solid var(--rule);border-radius:12px;background:var(--card);padding:18px;max-height:calc(100vh - 100px);overflow:auto}
+.panel h3{font-size:17px;line-height:1.45;margin:0 0 10px;font-weight:600}
+.panel dl{margin:0;display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px 12px;font-size:14px;line-height:1.55}
+.panel dt{color:var(--mute)}
+.panel dd{margin:0;overflow-wrap:anywhere}
+.panel ul{margin:0;padding-left:18px}
+.panel .x{display:none}
+.panel .empty{color:var(--mute);margin:0}
+.pdn{display:none}
+.dev .pdn{display:contents}
+@media(max-width:980px){.wrap{grid-template-columns:minmax(0,1fr)}.panel{position:fixed;left:0;right:0;bottom:0;top:auto;max-height:60vh;border-radius:14px 14px 0 0;z-index:9;box-shadow:0 -4px 20px rgba(0,0,0,.15);display:none}.panel.open{display:block}.panel .x{display:inline-flex;float:right}}
+@media(max-width:600px){.tools input[type=search]{width:100%;flex:1 1 100%}.page>.body{padding:12px 10px 14px}.flow{padding-left:14px}.panel dl{grid-template-columns:minmax(0,1fr)}.panel dt{margin-top:4px}}
+</style>
+  <aside class="panel" id="panel" aria-live="polite">
+    <p class="empty">Click any box to see the exact question wording, answer options, when it appears and its validation.</p>
+  </aside>
+</main>
+
+<script>
+{
+const OPT={
+COMPLETER:['Parent','Student','Other (+ free text)'],
+LE_EVENT:['Law Enforcement parent killed in line of duty','Law Enforcement parent seriously injured in line of duty'],
+YES_NO:['Yes','No'],GENDER:['Male','Female'],MARITAL:['Married','Single','Divorced'],
+EMP_AT_DEATH:['Full-time Employee','Part-time Employee','Volunteer/Reserve'],
+EMP_AT_INJURY:['Full-Time Employee','Part-Time Employee','Volunteer'],
+AGENCY_TYPE:['Municipal','County','State','Federal'],
+CURRENT_EMP:['Full time','Part time','Retired','Medically retired','Not Employed'],
+FT_PT:['Full-time','Part-time'],TREATMENT:['Emergency Department','Hospital','Other'],
+RACE:['American Indian or Alaska Native','Asian','Black or African American','Caucasian','Hispanic or Latino','Native Hawaiian or Other Pacific Islander','Other (+ free text)'],
+STUDENT_AGE:['---','13','14','15','16','17','18','19'],GRADE:['---','8th','9th','10th','11th','12th'],
+LIVES_WITH:['Both Parents','Mother','Father','Other (+ free text)'],SIGNER:['Parent','Student'],
+US_STATES:['(blank)','50 states + District of Columbia (Arkansas listed before Arizona)'],
+CAUSE:['Felonious Causes (killed in a line of duty incident caused by someone while committing a felony)','Accidental Causes (e.g. automobile/motorcycle accident, executing a warrant, investigative activity)','Natural Causes (heart attack, brain aneurysm, etc. due to physical exertion during a stressful event while on duty)','Health Related Causes (illness, disease, infection, etc. that is a direct result of law enforcement duties)','Previous Injuries (criminal act or accidental cause sustained while on duty before the date of death; written proof may be required)','Off-Duty (killed off duty while acting in an official capacity, or targeted because of duties as an officer)','Suicide – while employed as a law enforcement officer at time of death']};
+const VAL={text:'Text. Error if bad: "Text is invalid"',textarea:'Multi-line text',email:'Valid email. Error: "Email Address is invalid"',phone:'Mask (000) 000-0000. Error: "Phone is invalid"',date:'Date picker mm/dd/yyyy, years 1951–2026. Error: "Date is invalid"',radio:'Pick one',check:'Pick one or more',select:'Dropdown',address:'Line 1, Line 2, City, State (dropdown), Zip. Line 1, City, State and Zip each flagged when blank',upload:'See file rules',number:'Whole number'};
+const TN={text:'Text',textarea:'Long text',email:'Email',phone:'Phone',date:'Date',radio:'Single choice',check:'Checkboxes',select:'Dropdown',address:'Address',number:'Number',upload:'File upload'};
+const Q=(id,t,s,o={})=>({k:'q',id,t,s,...o});
+const D=(id,t,s,o,br)=>({k:'dec',id,t,s,...o,br});
+const S=(id,s,o={})=>({k:'sec',id,s,...o});
+const I=(id,s,o={})=>({k:'info',id,s,...o});
+const ANY='Any type chosen';
+const P=[
+{n:0,name:'Start',sub:'Public landing page and account',items:[
+ I('land','Landing page: eligibility grades 8–12, seniors apply by Sept. 15, review in 5–7 days',{full:'Public page. States the application has three parts (parent, student, documents), usually takes under 10 minutes, can be saved and finished later. Contact: apply@gratitudeinitiative.org.'}),
+ {k:'q',id:'login',t:'',s:'Register or sign in',unv:1,full:'Register (/registration/) or Enrolled Student & Parent Login. Screens not mapped: the session was already signed in.',note:'Not mapped'}]},
+{n:1,name:'Parent 1',sub:'The law enforcement parent',items:[
+ Q(1054,'radio','Who is completing this application?',{req:1,opt:'COMPLETER',note:'"Other" shows a free-text box. No rule depends on this answer.'}),
+ S(1051,'PARENT (1) SECTION'),
+ I(1053,'Parent (1) The information in this section is for the parent with current or past law enforcement service.'),
+ Q(1056,'text','First Name',{req:1}),Q(1057,'text','Middle Name'),Q(1058,'text','Last Name',{req:1}),
+ D(1060,'radio','Killed or seriously injured in line of duty?',{req:1,opt:'LE_EVENT',full:'Please select the appropriate option for the law enforcement parent.'},[
+  ['Killed in line of duty',[
+   D(1230,'radio','Is the officer listed on the ODMP memorial page?',{opt:'YES_NO',full:"Is the officer listed on The Officer Down Memorial Page (https://www.odmp.org/search)? The Officer Down Memorial Page, Inc., (ODMP) is a non-profit organization dedicated to honoring America's fallen law enforcement officers.",note:'Optional. Leaving it blank also hides the death details.'},[
+    ['Yes',[],'No death details asked'],
+    ['No',[
+     S(1061,'Line of Duty Death',{full:'Line of Duty Death is defined as any law enforcement officer who has died as a direct and proximate result of a personal injury sustained in the line of duty. This includes law enforcement officers who, while in an off-duty capacity, acted in direct response to an emergency-situation involving the public or a violation of the law.'}),
+     Q(1059,'radio','Gender',{req:1,opt:'GENDER'}),
+     Q(1065,'number','Age at time of death',{req:1,v:'Whole number 0–150. Error: "Number is invalid"'}),
+     Q(1066,'radio','Marital Status at time of death',{req:1,opt:'MARITAL'}),
+     Q(1067,'radio','Death considered Line of Duty by the agency?',{req:1,opt:'YES_NO',full:'Was the law enforcement officer’s death considered a Line of Duty death by the agency where they were employed?'}),
+     Q(1068,'radio','Full-time, part-time or volunteer/reserve at death?',{req:1,opt:'EMP_AT_DEATH',full:'Was the officer a full-time employee, part-time employee, or volunteer/reserve at the time of death?'}),
+     D(1069,'radio','Type of agency at time of death',{req:1,opt:'AGENCY_TYPE',full:'Type of agency where the officer was working at the time of death:'},[
+      [ANY,[Q(1070,'text','Agency Name',{req:1}),Q(1076,'address','Agency Address',{req:1,opt:'US_STATES'}),Q(1077,'phone','Agency Phone',{req:1})]]]),
+     Q(1075,'text','Job title at time of death',{req:1,full:'What was the officer’s job title at the time of death?'}),
+     Q(1167,'text','Length of law enforcement service',{req:1,full:'Length of law enforcement service. (If served with different agencies, please denote agency name and years served.)'}),
+     Q(1081,'date','Date of Death',{req:1}),
+     Q(1083,'radio','Cause of death',{req:1,opt:'CAUSE',note:'Seven options with long definitions; store short codes.'}),
+     Q(1084,'text','Circumstances of officer’s death',{req:1,full:'Circumstances of officer’s death: (help text: Please provide a brief description of the circumstances.)'})]]])]],
+  ['Seriously injured',[
+   S(1063,'Seriously Injured in the Line of Duty',{full:'Seriously Injured in Line of Duty is defined as a law enforcement officer who has been seriously injured as a direct and proximate result of a personal injury sustained in the line of duty. The serious injury resulted in the officer being treated at an emergency medical facility and either 1) resulted in the officer not being able to return to work for a significant period of time or 2) resulted in the officer not being able to return to work in the same job capacity. This includes law enforcement officers who, while in an off-duty capacity, act in direct response to an emergency situation involving the public or a violation of the law.'}),
+   Q(1085,'text','Age',{req:1,note:'Free text here, a number field in the death branch. Make both numbers.'}),
+   Q(1086,'radio','Marital Status',{req:1,opt:'MARITAL'}),
+   D(1087,'radio','Is your address different than student’s address?',{req:1,opt:'YES_NO'},[['Yes',[Q(1089,'address','Address',{opt:'US_STATES',note:'Optional even when shown.'})]],['No',[]]]),
+   Q(1090,'email','Email Address',{req:1,full:'Email Address (help text: Email address must be different than student’s email address.)',v:'Valid email. Error: "Text is invalid"',note:'"Must differ from student" is help text only; no check seen.'}),
+   Q(1091,'phone','Contact Phone',{req:1}),
+   Q(1092,'radio','Injury considered serious line of duty injury by the agency?',{req:1,opt:'YES_NO',full:'Was the law enforcement officer’s injury considered a serious line of duty injury by the agency they were employed by at the time of the incident?'}),
+   I(1093,'Employment information at the time of injury'),
+   D(1096,'radio','Agency employed by at the time of injury',{req:1,opt:'AGENCY_TYPE',full:'Agency employed by at the time of injury:'},[
+    [ANY,[Q(1097,'text','Agency Name',{req:1}),Q(1099,'address','Agency Address',{req:1,opt:'US_STATES'}),Q(1098,'phone','Agency Phone',{req:1})]]]),
+   Q(1100,'radio','Employment status at the time of the injury',{req:1,opt:'EMP_AT_INJURY',full:'Officer’s employment status at the time of the injury.'}),
+   Q(1101,'text','Job position at time of injury',{req:1,full:'What was the officer’s job position at the time of injury?'}),
+   I(1102,'Current employment information:'),
+   Q(1103,'radio','Officer’s current employment status',{req:1,opt:'CURRENT_EMP',full:'Officer’s current employment status:'}),
+   D(1104,'radio','Is the officer currently working in law enforcement?',{req:1,opt:'YES_NO'},[
+    ['Yes',[D(1131,'radio','Same agency as at the time of injury?',{opt:'YES_NO',full:'Is the officer currently employed by the same agency for which they worked at the time of the injury?',note:'Optional.'},[
+      ['Yes',[]],
+      ['No',[I(1105,'Current agency employment information:'),
+        D(1106,'radio','Agency currently employed by',{req:1,opt:'AGENCY_TYPE',full:'Agency currently employed by:'},[[ANY,[Q(1107,'text','Agency Name',{req:1}),Q(1108,'address','Agency Address',{req:1,opt:'US_STATES'}),Q(1109,'phone','Agency Phone',{req:1})]]]),
+        Q(1110,'text','Officer’s current job position',{req:1,full:'What is the officer’s current job position?'})]]])]],
+    ['No',[I(1111,'If not working in law enforcement:'),
+      Q(1112,'radio','Are you working fulltime, part-time?',{req:1,opt:'FT_PT'}),
+      Q(1113,'text','Name of employer and job title',{req:1}),
+      Q(1114,'radio','Left law enforcement due to injuries?',{req:1,opt:'YES_NO',full:'Did the officer leave law enforcement due to his/her injuries?'})]]]),
+   Q(1115,'text','Length of law enforcement service?',{req:1}),
+   Q(1116,'date','Date of incident',{req:1}),
+   Q(1117,'text','Circumstances of officer’s injury',{req:1,full:'Circumstances of officer’s injury: (help text: Please provide a brief description of the circumstances.)'}),
+   Q(1118,'radio','Was officer on duty at time of incident',{opt:'YES_NO',note:'Optional.'}),
+   Q(1119,'radio','Treated at an emergency medical facility?',{req:1,opt:'YES_NO',full:'Did the officer receive treatment at an emergency medical facility for the injury?'}),
+   Q(1120,'check','If yes, check all that apply',{req:1,opt:'TREATMENT',note:'Quirk: shown and required even when 1119 = No. Recommend showing only for Yes.'}),
+   Q(1121,'number','Days as a patient in a hospital or facility',{req:1,full:'If admitted to a medical facility due to the incident, what was the approximate number of days that the officer was a patient in a hospital, rehabilitation facility, or other facility because of their injuries, recovery, and rehabilitation?',v:'Whole number 0–9,999,999',note:'Quirk: not tied to 1119.'}),
+   D(1122,'radio','Able to return to full-time work?',{req:1,opt:'YES_NO',full:'Was the officer eventually able to return to full-time work following the incident?'},[
+    ['Yes',[Q(1123,'number','Total days of work missed',{req:1,full:'What is the approximate total number of days that the officer missed work due to the injury?',v:'Whole number 0–9,999,999'}),
+      D(1124,'radio','Returned to the same job position?',{req:1,opt:'YES_NO',full:'Upon return to full-time work, did the officer return to their same job position as before the incident?'},[['Yes',[]],['No',[Q(1125,'text','If no, why?',{req:1,note:'Rule: 1122 = Yes AND 1124 = No.'})]]])]],
+    ['No',[Q(1127,'radio','Unable to return to full-time law enforcement?',{req:1,opt:'YES_NO',full:'Did the officer’s injuries result in the officer being unable to return to full-time employment as a law enforcement officer?'}),
+      Q(1126,'radio','Still receiving ongoing medical care?',{req:1,opt:'YES_NO',full:'Is the officer still receiving ongoing medical care due to the incident?'})]]])]]])]},
+{n:2,name:'Parent 2',sub:'Second parent, all optional',items:[
+ S(981,'PARENT (2)'),Q(982,'text','First Name'),Q(983,'text','Middle Name'),Q(984,'text','Last Name'),Q(986,'radio','Gender',{opt:'GENDER'}),
+ D(987,'radio','Is your address different from your student?',{opt:'YES_NO'},[['Yes',[Q(1128,'address','Address',{opt:'US_STATES'})]],['No',[]]]),
+ Q(992,'email','Email Address',{full:'Email Address (help text: Address must be different than student’s email address.)',v:'Valid email. Error: "Email is invalid"'}),
+ Q(993,'phone','Contact Phone Number')]},
+{n:3,name:'Student',sub:'The applicant',items:[
+ S(1002,'STUDENT SECTION'),Q(1003,'text','First Name',{req:1}),Q(1004,'text','Middle Name'),Q(1005,'text','Last Name',{req:1}),
+ Q(1129,'address','Address',{req:1,opt:'US_STATES'}),
+ Q(1010,'date','Date of Birth',{req:1}),Q(1011,'radio','Gender',{req:1,opt:'GENDER'}),
+ Q(1012,'radio','Race/Ethnicity',{req:1,opt:'RACE'}),
+ Q(1013,'email','Email Address:',{req:1,full:'Email Address: (help text: Address must be different than parent’s email address.)'}),
+ Q(1014,'phone','Contact Phone Number:',{req:1,v:'Mask (000) 000-0000. Error: "Phone Number is invalid"'}),
+ Q(1015,'select','Age:',{req:1,opt:'STUDENT_AGE',note:'Quirk: "---" counts as an answer, so it passes when left unanswered.'}),
+ Q(1016,'select','Current Grade:',{req:1,opt:'GRADE',note:'Quirk: "---" counts as an answer.'}),
+ Q(1017,'radio','Are you a U.S. citizen?',{req:1,opt:'YES_NO'}),
+ D(1018,'radio','Are you homeschooled?',{req:1,opt:'YES_NO'},[['No',[Q(1019,'text','Name of the school you are currently attending?',{req:1})]],['Yes',[]]]),
+ Q(1021,'radio','Who does the student live with?',{req:1,opt:'LIVES_WITH'}),
+ D(1023,'radio','Do you have any siblings?',{req:1,opt:'YES_NO'},[['Yes',[Q(1024,'textarea','If Yes, lists their names and ages:',{req:1})]],['No',[]]])]},
+{n:4,name:'File Upload',sub:'One upload for all documents',items:[
+ S(1170,'FILE UPLOAD',{full:"Please include the student's last name in the filename of all uploaded documents. Upload ALL required documents (See Required Documents section) before you hit Submit. After this form is submitted you will not be able to modify or upload additional files."}),
+ I(1172,"REQUIRED DOCUMENTS (Click on the '+' to see the list.)",{full:'Collapsed list. Qualifying Event Documentation: Line of Duty Death – unless listed on ODMP, written notification from the agency’s chief executive officer confirming a line-of-duty death and that the officer has dependents (e.g. incident report with narrative, agency report). Seriously Injured – written notification from the agency’s chief executive officer confirming the injury occurred in the line of duty. Proof Of Dependency – birth certificate, adoption decree or tax return; stepchildren must have been listed as dependents on the officer’s federal and state tax returns for the year before the death or injury. Student Grade Report – most recent full year grade report.',note:'Guidance only: the form does not check which documents were uploaded.'}),
+ Q(1173,'upload','File Upload',{req:1,v:'Up to 99 files, max 516 MB each. Types: jpg jpeg jpe png gif bmp tiff tif pdf doc docx pptx xls xlsx xlsb xla xlt xlw csv txt asc c cc h srt wp wpd. Errors: "File Upload cannot be blank.", "Sorry, this file type is not permitted.", "That file is too big. It must be less than 516MB.", "You have uploaded more than 99 file(s)."',note:'Files upload at once in the background, each with a remove link.'})]},
+{n:5,name:'Authorization',sub:'Notice and signature',items:[
+ S(1043,'AUTHORIZATION'),
+ I(1130,'Notice: selection not guaranteed, scholarship rules, verification, application certification',{full:'Long notice: submission does not guarantee acceptance; selection factors; incomplete packets not considered; scholarship basis; no scholarship for those entitled to tuition-free education as a state death benefit; information may be verified; APPLICATION CERTIFICATION, including permission to publish if selected.'}),
+ Q(1044,'radio','Signature: I acknowledge all information is true and correct',{req:1,opt:'SIGNER',full:'By checking the signature box, you acknowledge that all information provided is true and correct and you agree that the application and all materials submitted with the application become the property of The Gratitude Initiative and will not be returned. We will not use the information provided for any purpose other than to evaluate your application and we will not distribute any information to a third party unless you are selected for the program and it is necessary to provide our services.'})]},
+{n:6,name:'Complete',sub:'Not yet verified',items:[
+ {k:'q',id:'p6',t:'',s:'Final page and Submit',unv:1,full:'Final step in the progress bar. Its fields, Submit button, confirmation message and emails were not viewed: reaching it needs the signature ticked and may submit the entry.',note:'Not verified. Hidden carried fields 1000, 1001, 1025, 1042, 1169, 1171, 1819 may belong here.'},
+ {k:'end',id:'done',s:'Application submitted and locked',full:'Expected: entry status changes to submitted; answers and files can no longer be changed (stated on page 4).',note:'Expected behaviour, not verified'}]}];
+
+const ALL={};let qn=0,decs=0,rules=0;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const walk=(items,cond,page)=>items.forEach(it=>{it.cond=cond.length?cond.join(' and '):'Always on this page';it.page=page;ALL[it.id]=it;
+ if(it.k==='q'&&!it.unv||it.k==='dec')qn++;
+ if(it.k==='dec'){decs++;it.br.forEach(b=>{rules++;walk(b[1],cond.concat(`“${it.s}” = ${b[0]===ANY?'any value':b[0]}`),page)})}});
+P.forEach(p=>walk(p.items,[],p.n));
+
+const nodeHTML=it=>{
+ const cls=it.k==='dec'?'dec':it.k==='sec'?'sec':it.k==='info'?'info':it.k==='end'?'end':it.t==='upload'?'up':it.unv?'unv':'';
+ const meta=[];if(it.t)meta.push(TN[it.t]||it.t);if(it.opt)meta.push(OPT[it.opt].length+' options');if(it.k==='dec')meta.push('opens a branch');if(it.unv)meta.push('not verified');
+ return `<button type="button" class="node ${cls}" data-id="${esc(it.id)}"><span class="lb">${esc(it.s)}${it.req?' <span class="req" aria-label="required">*</span>':''}</span>${meta.length||typeof it.id==='number'?`<span class="mt">${meta.map(m=>`<span>${esc(m)}</span>`).join('')}${typeof it.id==='number'?`<span class="id">#${it.id}</span>`:''}</span>`:''}${it.note?`<span class="dn">${esc(it.note)}</span>`:''}</button>`};
+const list=items=>`<ol class="flow">${items.map(it=>`<li>${nodeHTML(it)}${it.k==='dec'?`<div class="br">${it.br.map(b=>{const c=b[1].filter(x=>x.k!=='info'&&x.k!=='sec').length;return `<div class="lane"><button type="button" class="when" aria-expanded="true">If ${esc(b[0])}<em>${c?c+(c>1?' questions':' question'):'no extra questions'}</em></button>${b[1].length?list(b[1]):`<p class="none">${esc(b[2]||'Nothing more is asked here.')}</p>`}</div>`}).join('')}</div>`:''}</li>`).join('')}</ol>`;
+
+const chart=document.getElementById('chart');
+chart.innerHTML=P.map(p=>`<section class="page" id="page-${p.n}"><h2>${p.n?`<span class="pnum">${p.n}</span>`:''}${esc(p.name)} <small>${esc(p.sub)}</small></h2><div class="body">${list(p.items)}</div></section>`).join('');
+document.getElementById('rail').innerHTML=P.map(p=>`<a href="#page-${p.n}">${p.n?`<i>${p.n}</i>`:''}${esc(p.name)}</a>`).join('');
+document.getElementById('stats').innerHTML=[[6,'pages'],[qn,'questions in all'],[decs,'questions that open a branch'],[1,'upload for all documents']].map(s=>`<li><b>${s[0]}</b><span>${s[1]}</span></li>`).join('');
+
+const panel=document.getElementById('panel');
+const show=id=>{const it=ALL[id];if(!it)return;
+ document.querySelectorAll('.node.sel').forEach(n=>n.classList.remove('sel'));
+ const el=chart.querySelector(`.node[data-id="${CSS.escape(String(id))}"]`);if(el)el.classList.add('sel');
+ const typ=it.k==='sec'?'Section heading':it.k==='info'?'Text shown to the applicant':it.k==='end'?'End':(TN[it.t]||'Step');
+ const rows=[['Page',P.find(p=>p.n===it.page).name],['Type',typ]];
+ if(it.k==='q'||it.k==='dec')rows.push(['Required',it.unv?'–':it.req?'Yes, while shown. Blank error: "'+(it.full||it.s).replace(/\s*\(help text.*$/,'')+' cannot be blank."':'No']);
+ rows.push(['Shown when',it.cond]);
+ if(it.opt)rows.push(['Options','<ul>'+OPT[it.opt].map(o=>`<li>${esc(o)}</li>`).join('')+'</ul>']);
+ if(it.k==='dec')rows.push(['Branches','<ul>'+it.br.map(b=>`<li>If ${esc(b[0])}: ${b[1].length?b[1].filter(x=>x.k!=='info'&&x.k!=='sec').map(x=>esc(x.s)).join(', ')||'text only':'nothing more'}</li>`).join('')+'</ul>']);
+ if(it.t&&(it.v||VAL[it.t]))rows.push(['Validation',esc(it.v||VAL[it.t])]);
+ const dev=[];if(typeof it.id==='number')dev.push(['Source ID','#'+it.id]);if(it.note)dev.push(['Dev note',esc(it.note)]);
+ panel.innerHTML=`<button type="button" class="btn x" id="px">Close</button><h3>${esc(it.full||it.s)}</h3><dl>${rows.map(r=>`<dt>${r[0]}</dt><dd>${r[0]==='Options'||r[0]==='Branches'?r[1]:r[0]==='Validation'?r[1]:esc(r[1])}</dd>`).join('')}<div class="pdn">${dev.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</div></dl>`;
+ panel.classList.add('open');panel.scrollTop=0;
+ const px=document.getElementById('px');if(px)px.onclick=()=>panel.classList.remove('open');};
+
+chart.addEventListener('click',e=>{const w=e.target.closest('.when');if(w){const l=w.parentElement;const shut=l.classList.toggle('shut');w.setAttribute('aria-expanded',String(!shut));return;}
+ const n=e.target.closest('.node');if(n){const id=n.dataset.id;show(/^\d+$/.test(id)?Number(id):id);}});
+
+const devBtn=document.getElementById('dev');
+const setDev=on=>{document.body.classList.toggle('dev',on);devBtn.setAttribute('aria-pressed',String(on));try{localStorage.setItem('flow-dev',on?'1':'0')}catch(_){}};
+devBtn.onclick=()=>setDev(!document.body.classList.contains('dev'));
+let saved=null;try{saved=localStorage.getItem('flow-dev')}catch(_){}
+setDev(saved==='1');
+
+const fold=document.getElementById('fold');let folded=false;
+fold.onclick=()=>{folded=!folded;chart.querySelectorAll('.lane').forEach(l=>{l.classList.toggle('shut',folded);l.querySelector('.when').setAttribute('aria-expanded',String(!folded))});fold.textContent=folded?'Expand branches':'Collapse branches'};
+
+const qi=document.getElementById('q');
+qi.addEventListener('input',()=>{const v=qi.value.trim().toLowerCase();chart.classList.toggle('dim',!!v);
+ chart.querySelectorAll('.node').forEach(n=>{const it=ALL[/^\d+$/.test(n.dataset.id)?Number(n.dataset.id):n.dataset.id];const hay=(it.s+' '+(it.full||'')+' '+it.id).toLowerCase();n.classList.toggle('hit',!!v&&hay.includes(v))});
+ if(v){chart.querySelectorAll('.lane.shut').forEach(l=>{if(l.querySelector('.hit')){l.classList.remove('shut')}});const f=chart.querySelector('.hit');if(f)f.scrollIntoView({block:'center',behavior:'smooth'})}});
+
+show(1060);
+}
+</script>
+</body>
+</html>

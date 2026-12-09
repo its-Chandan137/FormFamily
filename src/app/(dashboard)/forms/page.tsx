@@ -159,7 +159,11 @@ export default function FormsPage() {
         });
       return { root: g.root, items: ordered.length ? ordered : g.items };
     });
-    return result.sort((a, b) => a.root.name.localeCompare(b.root.name));
+    return result.sort((a, b) =>
+      (a.root.familyName ?? a.root.name).localeCompare(
+        b.root.familyName ?? b.root.name,
+      ),
+    );
   }, [filtered, forms]);
 
   const copyLink = async (slug: string) => {
@@ -283,7 +287,7 @@ export default function FormsPage() {
                 </span>
                 <div className="min-w-0">
                   <CardTitle className="truncate text-sm font-semibold">
-                    {group.root.name}
+                    {group.root.familyName ?? group.root.name}
                   </CardTitle>
                   <div className="text-muted-foreground text-xs">
                     Family · {group.items.length} form

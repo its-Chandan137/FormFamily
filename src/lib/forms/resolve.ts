@@ -109,6 +109,7 @@ function ownFieldToResolved(
     visibilityCondition: field.visibilityCondition
       ? { ...field.visibilityCondition }
       : undefined,
+    stepId: field.stepId,
   };
 }
 
@@ -248,5 +249,6 @@ export function resolveForm(
     formId: leafFormId,
     settings,
     items: nodes.map(nodeToItem),
+    steps: chain[chain.length - 1]?.steps,
   };
 }

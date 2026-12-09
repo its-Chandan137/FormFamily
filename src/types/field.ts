@@ -65,6 +65,8 @@ export interface OwnField {
   /** `null` = end of form, `START_ANCHOR` ('__start__') = top */
   insertAfter: string | null;
   visibilityCondition?: VisibilityCondition;
+  /** Optional step id when form uses multi-step layout. */
+  stepId?: string;
 }
 
 export interface FieldOverride {
@@ -93,4 +95,5 @@ export interface ResolvedField {
   locked: boolean;
   lockedByFormId?: string;
   visibilityCondition?: VisibilityCondition;
+  stepId?: string;
 }
