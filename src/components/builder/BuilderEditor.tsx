@@ -323,6 +323,9 @@ export function BuilderEditor({ formId }: { formId: string }) {
     null,
   );
   const [propagateToDescendants, setPropagateToDescendants] = useState(false);
+  const [selectedPropagateIds, setSelectedPropagateIds] = useState<string[]>(
+    [],
+  );
   const [createChildOpen, setCreateChildOpen] = useState(false);
   const [detachOpen, setDetachOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -349,6 +352,11 @@ export function BuilderEditor({ formId }: { formId: string }) {
         }),
       );
       lastSavedJson.current = JSON.stringify(ensureDraft(form));
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sync local UI state on form switch
+      setPropagateToDescendants(
+        !!form.pendingPropagation?.propagateToDescendants,
+      );
+      setSelectedPropagateIds(form.pendingPropagation?.selectedFormIds ?? []);
     }
   }, [form?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -450,9 +458,20 @@ export function BuilderEditor({ formId }: { formId: string }) {
           ],
           publishedVersionId: '__pending__',
         } as FormRecord;
-        const simForms = allForms.map((x) =>
-          x.id === sourceForm.id ? simParent : x,
-        );
+        // Simulate propagation so preview shows what would change if applied.
+        const simForms = allForms.map((x) => {
+          if (x.id === sourceForm.id) return simParent;
+          if (descendants.includes(x.id)) {
+            return {
+              ...x,
+              ancestorVersionPins: {
+                ...(x.ancestorVersionPins ?? {}),
+                [sourceForm.id]: '__pending__',
+              },
+            } as FormRecord;
+          }
+          return x;
+        });
         const beforeChain = getDraftResolutionChain(allForms as any, id, {
           allowAncestorDraftFallback: true,
         });
@@ -482,6 +501,7 @@ export function BuilderEditor({ formId }: { formId: string }) {
     const items = computeDraftImpactItems(draft, form, forms);
     setDraftImpactItems(items);
     setPropagateToDescendants(false);
+    setSelectedPropagateIds(items.map((i) => i.formId));
     setDraftImpactAction('save');
     setShowDraftImpact(true);
   };
@@ -490,7 +510,15 @@ export function BuilderEditor({ formId }: { formId: string }) {
     if (!form || !draft) return;
     dispatch(setAutosaveStatus({ status: 'saving' }));
     try {
-      const updated = await formsRepository.updateDraft(form.id, draft);
+      const pendingPropagation = {
+        propagateToDescendants,
+        selectedFormIds: propagateToDescendants ? selectedPropagateIds : [],
+      };
+      const updated = await formsRepository.updateDraft(
+        form.id,
+        draft,
+        pendingPropagation,
+      );
       dispatch(upsertForm(updated as any));
       lastSavedJson.current = JSON.stringify(draft);
       dispatch(
@@ -506,7 +534,7 @@ export function BuilderEditor({ formId }: { formId: string }) {
       }
       toast.success(
         propagateToDescendants
-          ? 'Draft saved (will apply to all inheriting forms on publish)'
+          ? 'Draft saved (will apply to selected inheriting forms on publish)'
           : 'Draft saved',
       );
     } catch (e: any) {
@@ -1069,6 +1097,7 @@ export function BuilderEditor({ formId }: { formId: string }) {
       const items = computeDraftImpactItems(draft, form, forms);
       setDraftImpactItems(items);
       setPropagateToDescendants(false);
+      setSelectedPropagateIds(items.map((i) => i.formId));
       setDraftImpactAction('publish');
       setShowDraftImpact(true);
       return;
@@ -1122,9 +1151,20 @@ export function BuilderEditor({ formId }: { formId: string }) {
           ],
           publishedVersionId: '__pending__',
         } as FormRecord;
-        const simForms = baseForms.map((x) =>
-          x.id === currentForm.id ? simParent : x,
-        );
+        // Simulate propagation so preview shows what would change if applied.
+        const simForms = baseForms.map((x) => {
+          if (x.id === currentForm.id) return simParent;
+          if (descendants.includes(x.id)) {
+            return {
+              ...x,
+              ancestorVersionPins: {
+                ...(x.ancestorVersionPins ?? {}),
+                [currentForm.id]: '__pending__',
+              },
+            } as FormRecord;
+          }
+          return x;
+        });
         const beforeChain = getDraftResolutionChain(baseForms as any, id, {
           allowAncestorDraftFallback: true,
         });
@@ -1148,6 +1188,7 @@ export function BuilderEditor({ formId }: { formId: string }) {
       return { formId: id, formName: f?.name ?? id, changes, hasKeyConflict };
     });
     setImpactItems(items);
+    setSelectedPropagateIds(items.map((i) => i.formId));
 
     // When coming from Save Draft popup (save+publish), don't show a second popup.
     if (opts?.skipSave) {
@@ -1155,6 +1196,9 @@ export function BuilderEditor({ formId }: { formId: string }) {
       else
         await doPublish(contentToPublish, baseForms, {
           propagateToDescendants,
+          propagateToDescendantIds: propagateToDescendants
+            ? selectedPropagateIds
+            : undefined,
         });
       return;
     }
@@ -1162,13 +1206,21 @@ export function BuilderEditor({ formId }: { formId: string }) {
     // Direct publish (no unsaved changes): publish without impact popup.
     if (found.length > 0) setShowConflict(true);
     else
-      await doPublish(contentToPublish, baseForms, { propagateToDescendants });
+      await doPublish(contentToPublish, baseForms, {
+        propagateToDescendants,
+        propagateToDescendantIds: propagateToDescendants
+          ? selectedPropagateIds
+          : undefined,
+      });
   };
 
   const doPublish = async (
     content: FormContent,
     baseForms: FormRecord[],
-    options?: { propagateToDescendants?: boolean },
+    options?: {
+      propagateToDescendants?: boolean;
+      propagateToDescendantIds?: string[];
+    },
   ) => {
     if (!form) return;
     try {
@@ -1209,7 +1261,12 @@ export function BuilderEditor({ formId }: { formId: string }) {
     setShowImpact(false);
     if (conflicts.length > 0) setShowConflict(true);
     else if (pendingContent)
-      await doPublish(pendingContent, forms, { propagateToDescendants });
+      await doPublish(pendingContent, forms, {
+        propagateToDescendants,
+        propagateToDescendantIds: propagateToDescendants
+          ? selectedPropagateIds
+          : undefined,
+      });
   };
 
   const buildConflictDetails = (): KeyConflictDetail[] => {
@@ -1668,7 +1725,12 @@ export function BuilderEditor({ formId }: { formId: string }) {
         onOpenChange={setShowImpact}
         items={impactItems}
         propagateToDescendants={propagateToDescendants}
-        onPropagateChange={setPropagateToDescendants}
+        onPropagateChange={(v) => {
+          setPropagateToDescendants(v);
+          if (v) setSelectedPropagateIds(impactItems.map((i) => i.formId));
+        }}
+        selectedFormIds={selectedPropagateIds}
+        onSelectedFormIdsChange={setSelectedPropagateIds}
         onContinue={onImpactContinue}
         onCancel={() => {
           setShowImpact(false);
@@ -1682,7 +1744,12 @@ export function BuilderEditor({ formId }: { formId: string }) {
         items={draftImpactItems}
         mode="draft"
         propagateToDescendants={propagateToDescendants}
-        onPropagateChange={setPropagateToDescendants}
+        onPropagateChange={(v) => {
+          setPropagateToDescendants(v);
+          if (v) setSelectedPropagateIds(draftImpactItems.map((i) => i.formId));
+        }}
+        selectedFormIds={selectedPropagateIds}
+        onSelectedFormIdsChange={setSelectedPropagateIds}
         onContinue={() => void confirmSaveDraft()}
         onCancel={() => setShowDraftImpact(false)}
       />

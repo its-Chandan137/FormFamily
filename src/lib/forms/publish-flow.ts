@@ -148,6 +148,8 @@ export interface PublishPropagationOptions {
    * published version so existing inheriting forms resolve against the new content.
    * When false (default), existing descendants keep their current pins. */
   propagateToDescendants?: boolean;
+  /** When provided, propagate only to these descendant form IDs. */
+  propagateToDescendantIds?: string[];
 }
 
 export function publishFormWithPropagation(
@@ -182,6 +184,7 @@ export function publishFormWithPropagation(
   form.versions = [...form.versions, version];
   form.publishedVersionId = version.id;
   form.draft = null;
+  form.pendingPropagation = null;
   form.updatedAt = new Date().toISOString();
   byId.set(formId, form);
 
@@ -193,7 +196,10 @@ export function publishFormWithPropagation(
   for (const dId of descendants) {
     const d = byId.get(dId);
     if (!d) continue;
-    if (options?.propagateToDescendants) {
+    const shouldPropagate = options?.propagateToDescendantIds
+      ? options.propagateToDescendantIds.includes(dId)
+      : !!options?.propagateToDescendants;
+    if (shouldPropagate) {
       d.ancestorVersionPins = {
         ...(d.ancestorVersionPins ?? {}),
         [formId]: version.id,
