@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import type { ChangeEvent } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -43,6 +44,15 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 };
+
+function readImageAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ''));
+    reader.onerror = () => reject(new Error('Failed to read image'));
+    reader.readAsDataURL(file);
+  });
+}
 
 function getTextValue(item: ResolvedItem): string {
   if (item.kind === 'field') return item.field.label || '';
@@ -422,16 +432,47 @@ function QuickEditBody({
                             }
                           />
                         ) : (
-                          <Input
-                            id={`qe-${id}`}
-                            value={textValue}
-                            onChange={(e) =>
-                              updateDraft(
-                                setItemText(draft, item, e.target.value),
-                              )
-                            }
-                            placeholder={textLabel}
-                          />
+                          <div className="space-y-2">
+                            <Input
+                              id={`qe-${id}`}
+                              value={textValue}
+                              onChange={(e) =>
+                                updateDraft(
+                                  setItemText(draft, item, e.target.value),
+                                )
+                              }
+                              placeholder={textLabel}
+                            />
+                            {item.kind !== 'field' &&
+                            item.element.type === 'logo' ? (
+                              <div className="space-y-1.5">
+                                <Label
+                                  htmlFor={`qe-${id}-upload`}
+                                  className="text-muted-foreground text-xs"
+                                >
+                                  Upload logo file
+                                </Label>
+                                <Input
+                                  id={`qe-${id}-upload`}
+                                  type="file"
+                                  accept="image/*"
+                                  className="pt-1.5"
+                                  onChange={async (
+                                    e: ChangeEvent<HTMLInputElement>,
+                                  ) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    const dataUrl =
+                                      await readImageAsDataUrl(file);
+                                    updateDraft(
+                                      setItemText(draft, item, dataUrl),
+                                    );
+                                    e.target.value = '';
+                                  }}
+                                />
+                              </div>
+                            ) : null}
+                          </div>
                         )}
                         {item.kind !== 'field' &&
                         item.element.type === 'logo' ? (

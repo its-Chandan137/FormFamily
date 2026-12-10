@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import type { ChangeEvent } from 'react';
 import { ChevronDown, Copy, Lock, Settings2, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,6 +19,15 @@ import type {
   ResolvedItem,
   VisibilityCondition,
 } from '@/types';
+
+function readImageAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ''));
+    reader.onerror = () => reject(new Error('Failed to read image'));
+    reader.readAsDataURL(file);
+  });
+}
 
 function friendlyTypeLabel(type: string) {
   const map: Record<string, string> = {
@@ -752,6 +762,41 @@ function OwnElementProperties({
               />
             </div>
             <div className="space-y-1.5">
+              <Label>Upload logo</Label>
+              <Input
+                type="file"
+                accept="image/*"
+                className="h-11 border-[#E5E9F2] pt-2"
+                onChange={async (e: ChangeEvent<HTMLInputElement>) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const dataUrl = await readImageAsDataUrl(file);
+                  onUpdate({ props: { ...element.props, src: dataUrl } });
+                  e.target.value = '';
+                }}
+              />
+              {String(element.props.src ?? '').trim() ? (
+                <div className="flex items-center gap-3 rounded-lg border border-[#E5E9F2] p-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={String(element.props.src)}
+                    alt={String(element.props.alt ?? 'Logo preview')}
+                    className="h-10 max-w-[140px] object-contain"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      onUpdate({ props: { ...element.props, src: '' } })
+                    }
+                  >
+                    Remove
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+            <div className="space-y-1.5">
               <Label>Alt text</Label>
               <Input
                 className="h-11 border-[#E5E9F2]"
@@ -1044,7 +1089,41 @@ function InheritedProperties({
                         `el.${id}.src`,
                       )
                     }
+                    placeholder="https://..."
                   />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Upload logo</Label>
+                  <Input
+                    type="file"
+                    accept="image/*"
+                    className="h-11 border-[#E5E9F2] pt-2"
+                    onChange={async (e: ChangeEvent<HTMLInputElement>) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const dataUrl = await readImageAsDataUrl(file);
+                      onSetElementOverride(id, { src: dataUrl });
+                      e.target.value = '';
+                    }}
+                  />
+                  {String(item.element.props.src ?? '').trim() ? (
+                    <div className="flex items-center gap-3 rounded-lg border border-[#E5E9F2] p-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={String(item.element.props.src)}
+                        alt={String(item.element.props.alt ?? 'Logo preview')}
+                        className="h-10 max-w-[140px] object-contain"
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onSetElementOverride(id, { src: '' })}
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  ) : null}
                 </div>
                 <div className="space-y-1.5">
                   <Label>Alt text</Label>
