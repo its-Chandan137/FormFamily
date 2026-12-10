@@ -437,6 +437,67 @@ export function BuilderEditor({ formId }: { formId: string }) {
       allForms as any,
       sourceForm.id,
     ).affectedFormIds;
+
+    const oldPublished = getPublishedContent(sourceForm as any);
+    const changedFieldKeys = new Set<string>();
+    const changedElementIds = new Set<string>();
+    const changedSettingKeys = new Set<string>();
+    const beforeFields = new Map(
+      (oldPublished?.ownFields ?? []).map((f: any) => [f.key, f]),
+    );
+    const afterFields = new Map(
+      (content.ownFields ?? []).map((f: any) => [f.key, f]),
+    );
+    for (const [k, av] of afterFields.entries()) {
+      const bv = beforeFields.get(k);
+      if (bv && JSON.stringify(bv) !== JSON.stringify(av))
+        changedFieldKeys.add(k);
+    }
+    for (const [k] of beforeFields.entries())
+      if (!afterFields.has(k)) changedFieldKeys.add(k);
+    const beforeEls = new Map(
+      (oldPublished?.elements ?? []).map((e: any) => [e.id, e]),
+    );
+    const afterEls = new Map(
+      (content.elements ?? []).map((e: any) => [e.id, e]),
+    );
+    for (const [k, av] of afterEls.entries()) {
+      const bv = beforeEls.get(k);
+      if (bv && JSON.stringify(bv) !== JSON.stringify(av))
+        changedElementIds.add(k);
+    }
+    for (const [k] of beforeEls.entries())
+      if (!afterEls.has(k)) changedElementIds.add(k);
+    const bs = (oldPublished?.settings ?? {}) as Record<string, unknown>;
+    const as = (content.settings ?? {}) as Record<string, unknown>;
+    for (const k of new Set([...Object.keys(bs), ...Object.keys(as)])) {
+      if (JSON.stringify(bs[k]) !== JSON.stringify(as[k]))
+        changedSettingKeys.add(k);
+    }
+
+    const applyParentChanges = (fc: FormContent): FormContent => {
+      const next = clone(fc);
+      if (next.overrides) {
+        for (const key of changedFieldKeys) delete (next.overrides as any)[key];
+      }
+      if (next.elementOverrides) {
+        for (const id of changedElementIds)
+          delete (next.elementOverrides as any)[id];
+      }
+      if (next.settings) {
+        const s = { ...(next.settings as Record<string, unknown>) };
+        let touched = false;
+        for (const k of changedSettingKeys) {
+          if (k in s) {
+            delete (s as any)[k];
+            touched = true;
+          }
+        }
+        if (touched) next.settings = s as any;
+      }
+      return next;
+    };
+
     return descendants.map((id) => {
       const f = allForms.find((x) => x.id === id)!;
       let changes: DescribedChange[] = [];
@@ -468,6 +529,12 @@ export function BuilderEditor({ formId }: { formId: string }) {
                 ...(x.ancestorVersionPins ?? {}),
                 [sourceForm.id]: '__pending__',
               },
+              draft: x.draft ? applyParentChanges(x.draft as any) : x.draft,
+              versions: x.versions.map((v: any) =>
+                v.id === x.publishedVersionId
+                  ? { ...v, content: applyParentChanges(v.content) }
+                  : v,
+              ),
             } as FormRecord;
           }
           return x;
@@ -476,7 +543,7 @@ export function BuilderEditor({ formId }: { formId: string }) {
           allowAncestorDraftFallback: true,
         });
         const dSim = simForms.find((x) => x.id === id)!;
-        const dContent = dSim.draft ?? getPublishedContent(dSim);
+        const dContent = dSim.draft ?? getPublishedContent(dSim as any);
         if (beforeChain && dContent) {
           const before = resolveForm(beforeChain.chain, beforeChain.ids);
           const after = resolveWithContent(

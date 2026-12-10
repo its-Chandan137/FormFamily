@@ -143,6 +143,102 @@ export function applyConflictMerges(
   return Array.from(byId.values());
 }
 
+function changedOwnFieldKeys(
+  before: FormContent | null,
+  after: FormContent,
+): Set<string> {
+  const b = new Map((before?.ownFields ?? []).map((f) => [f.key, f]));
+  const a = new Map((after.ownFields ?? []).map((f) => [f.key, f]));
+  const changed = new Set<string>();
+  for (const [key, af] of a.entries()) {
+    const bf = b.get(key);
+    if (!bf) continue; // added handled elsewhere
+    if (JSON.stringify(bf) !== JSON.stringify(af)) changed.add(key);
+  }
+  // removed fields also count as parent change; child override should not resurrect them
+  for (const [key] of b.entries()) {
+    if (!a.has(key)) changed.add(key);
+  }
+  return changed;
+}
+
+function changedElementIds(
+  before: FormContent | null,
+  after: FormContent,
+): Set<string> {
+  const b = new Map((before?.elements ?? []).map((e) => [e.id, e]));
+  const a = new Map((after.elements ?? []).map((e) => [e.id, e]));
+  const changed = new Set<string>();
+  for (const [id, ae] of a.entries()) {
+    const be = b.get(id);
+    if (!be) continue;
+    if (JSON.stringify(be) !== JSON.stringify(ae)) changed.add(id);
+  }
+  for (const [id] of b.entries()) {
+    if (!a.has(id)) changed.add(id);
+  }
+  return changed;
+}
+
+function changedSettingKeys(
+  before: FormContent | null,
+  after: FormContent,
+): Set<string> {
+  const bs = (before?.settings ?? {}) as Record<string, unknown>;
+  const as = (after.settings ?? {}) as Record<string, unknown>;
+  const keys = new Set([...Object.keys(bs), ...Object.keys(as)]);
+  const changed = new Set<string>();
+  for (const k of keys) {
+    if (JSON.stringify(bs[k]) !== JSON.stringify(as[k])) changed.add(k);
+  }
+  return changed;
+}
+
+function applyParentChangesToDescendantContent(
+  content: FormContent,
+  changes: {
+    fieldKeys: Set<string>;
+    elementIds: Set<string>;
+    settingKeys: Set<string>;
+  },
+): FormContent {
+  const next = clone(content);
+
+  if (next.overrides) {
+    for (const key of changes.fieldKeys) {
+      if (key in next.overrides) {
+        delete next.overrides[key];
+      }
+    }
+  }
+
+  if (next.elementOverrides) {
+    for (const id of changes.elementIds) {
+      if (id in next.elementOverrides) {
+        delete next.elementOverrides[id];
+      }
+    }
+  }
+
+  // For settings: child settings are merged over parent (child wins). If parent
+  // changed a setting and user explicitly chose to apply to this child, remove
+  // the child's explicit setting so the parent's new value is inherited.
+  if (next.settings) {
+    const s = { ...(next.settings as Record<string, unknown>) };
+    let touched = false;
+    for (const k of changes.settingKeys) {
+      if (k in s) {
+        delete s[k];
+        touched = true;
+      }
+    }
+    if (touched) next.settings = s as unknown as FormContent['settings'];
+  }
+
+  // Position overrides are layout decisions by child; keep them.
+  return next;
+}
+
 export interface PublishPropagationOptions {
   /** When true, update descendant ancestorVersionPins for this form to the newly
    * published version so existing inheriting forms resolve against the new content.
@@ -162,6 +258,13 @@ export function publishFormWithPropagation(
   if (!form) throw new Error('Form not found');
   const content = form.draft;
   if (!content) throw new Error('No unpublished changes to publish');
+
+  const oldPublished = getPublishedContent(form);
+  const parentChanges = {
+    fieldKeys: changedOwnFieldKeys(oldPublished, content),
+    elementIds: changedElementIds(oldPublished, content),
+    settingKeys: changedSettingKeys(oldPublished, content),
+  };
 
   // publish this form
   const versionNumber = (form.versions.at(-1)?.versionNumber ?? 0) + 1;
@@ -204,6 +307,24 @@ export function publishFormWithPropagation(
         ...(d.ancestorVersionPins ?? {}),
         [formId]: version.id,
       };
+
+      // Apply the parent's changed items to this selected descendant by clearing
+      // child overrides that mask those specific parent changes.
+      if (d.draft) {
+        d.draft = applyParentChangesToDescendantContent(d.draft, parentChanges);
+      }
+      if (d.publishedVersionId) {
+        const pub = d.versions.find((v) => v.id === d.publishedVersionId);
+        if (pub) {
+          pub.content = applyParentChangesToDescendantContent(
+            pub.content,
+            parentChanges,
+          );
+        }
+      } else if (!d.draft) {
+        // no published version / no draft - nothing to update
+      }
+
       d.updatedAt = new Date().toISOString();
       byId.set(dId, d);
     }
