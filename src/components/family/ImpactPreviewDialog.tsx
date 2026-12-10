@@ -64,6 +64,7 @@ export function ImpactPreviewDialog({
   onCancel,
   propagateToDescendants = false,
   onPropagateChange,
+  mode = 'publish',
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -72,20 +73,26 @@ export function ImpactPreviewDialog({
   onCancel: () => void;
   propagateToDescendants?: boolean;
   onPropagateChange?: (value: boolean) => void;
+  mode?: 'publish' | 'draft';
 }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   const toggle = (id: string) =>
     setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
 
+  const isDraft = mode === 'draft';
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Publish impact preview</DialogTitle>
+          <DialogTitle>
+            {isDraft ? 'Save impact preview' : 'Publish impact preview'}
+          </DialogTitle>
           <DialogDescription>
-            Publishing this parent form can affect inheriting child forms.
-            Review the changes and choose how they should be applied.
+            {isDraft
+              ? 'Saving this draft can affect inheriting child forms. Choose whether this change is for this form only or should apply to all inheriting forms on publish.'
+              : 'Publishing this parent form can affect inheriting child forms. Review the changes and choose how they should be applied.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -106,11 +113,13 @@ export function ImpactPreviewDialog({
                 item below shows the resolved changes detected for that child
                 form.
               </li>
-              <li>
-                • <span className="text-foreground">Key conflict:</span> a child
-                already has its own field with the same key the parent is
-                publishing.
-              </li>
+              {!isDraft ? (
+                <li>
+                  • <span className="text-foreground">Key conflict:</span> a
+                  child already has its own field with the same key the parent
+                  is publishing.
+                </li>
+              ) : null}
             </ul>
           </div>
 
@@ -167,6 +176,11 @@ export function ImpactPreviewDialog({
           ) : null}
 
           <div className="space-y-3">
+            {items.length === 0 ? (
+              <div className="text-muted-foreground rounded-md border border-dashed p-4 text-sm">
+                No other forms are affected.
+              </div>
+            ) : null}
             {items.map((item) => {
               const isOpen = expanded[item.formId] ?? true;
               return (
@@ -226,12 +240,29 @@ export function ImpactPreviewDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onCancel}>
-            Cancel publish
-          </Button>
-          <Button onClick={onContinue}>
-            {propagateToDescendants ? 'Continue and apply to all' : 'Continue'}
-          </Button>
+          {isDraft ? (
+            <>
+              <Button variant="outline" onClick={onCancel}>
+                Cancel
+              </Button>
+              <Button onClick={onContinue}>
+                {propagateToDescendants
+                  ? 'Save (apply to all on publish)'
+                  : 'Save draft'}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="outline" onClick={onCancel}>
+                Cancel publish
+              </Button>
+              <Button onClick={onContinue}>
+                {propagateToDescendants
+                  ? 'Continue and apply to all'
+                  : 'Continue'}
+              </Button>
+            </>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
