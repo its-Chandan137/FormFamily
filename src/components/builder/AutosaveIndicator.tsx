@@ -43,21 +43,21 @@ export function AutosaveIndicator({
       return () => clearInterval(t);
     }
     if (status === 'saving') el.textContent = 'Saving...';
-    else if (status === 'error') el.textContent = error || 'Autosave failed';
+    else if (status === 'error') el.textContent = error || 'Save failed';
     else if (status === 'saved') el.textContent = 'Saved';
-    else el.textContent = 'Draft auto-save ready';
+    else el.textContent = 'Draft not saved yet';
   }, [status, lastSavedAt, error]);
 
   const initialText =
     status === 'saving'
       ? 'Saving...'
       : status === 'error'
-        ? error || 'Autosave failed'
+        ? error || 'Save failed'
         : status === 'saved' && lastSavedAt
           ? 'Saved'
           : status === 'saved'
             ? 'Saved'
-            : 'Draft auto-save ready';
+            : 'Draft not saved yet';
 
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -93,7 +93,7 @@ export function AutosaveIndicator({
           size="xs"
           variant="ghost"
           onClick={onTriggerDebugError}
-          title="Trigger a simulated autosave failure (debug)"
+          title="Trigger a simulated save failure (debug)"
         >
           Simulate error
         </Button>

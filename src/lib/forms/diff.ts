@@ -1,5 +1,6 @@
 import type {
   FormContent,
+  LayoutElement,
   OwnField,
   ResolvedField,
   ResolvedForm,
@@ -201,6 +202,27 @@ export interface ResolvedFormDiff {
     before: ResolvedField;
     after: ResolvedField;
   }>;
+  elementsAdded: string[];
+  elementsRemoved: string[];
+  elementsChanged: Array<{
+    id: string;
+    before: LayoutElement;
+    after: LayoutElement;
+  }>;
+  settingsChanged: Array<{
+    key: keyof ResolvedForm['settings'];
+    before: unknown;
+    after: unknown;
+  }>;
+}
+
+function elementMap(resolved: ResolvedForm): Map<string, LayoutElement> {
+  const map = new Map<string, LayoutElement>();
+  for (const item of resolved.items) {
+    if (item.kind !== 'element') continue;
+    map.set(item.element.id, item.element);
+  }
+  return map;
 }
 
 export function diffResolvedForms(
@@ -224,7 +246,54 @@ export function diffResolvedForms(
     else if (JSON.stringify(beforeField) !== JSON.stringify(afterField))
       fieldsChanged.push({ key, before: beforeField, after: afterField });
   }
-  return { fieldsAdded, fieldsRemoved, fieldsChanged };
+
+  const be = elementMap(before);
+  const ae = elementMap(after);
+  const elementsAdded: string[] = [];
+  const elementsRemoved: string[] = [];
+  const elementsChanged: Array<{
+    id: string;
+    before: LayoutElement;
+    after: LayoutElement;
+  }> = [];
+  for (const [id] of ae) if (!be.has(id)) elementsAdded.push(id);
+  for (const [id, beforeEl] of be) {
+    const afterEl = ae.get(id);
+    if (!afterEl) elementsRemoved.push(id);
+    else if (JSON.stringify(beforeEl) !== JSON.stringify(afterEl))
+      elementsChanged.push({ id, before: beforeEl, after: afterEl });
+  }
+
+  const settingsChanged: Array<{
+    key: keyof ResolvedForm['settings'];
+    before: unknown;
+    after: unknown;
+  }> = [];
+  const keys = new Set([
+    ...Object.keys(before.settings ?? {}),
+    ...Object.keys(after.settings ?? {}),
+  ]) as Set<keyof ResolvedForm['settings']>;
+  for (const key of keys) {
+    const bv = (before.settings as Record<string, unknown> | undefined)?.[
+      String(key)
+    ];
+    const av = (after.settings as Record<string, unknown> | undefined)?.[
+      String(key)
+    ];
+    if (JSON.stringify(bv) !== JSON.stringify(av)) {
+      settingsChanged.push({ key, before: bv, after: av });
+    }
+  }
+
+  return {
+    fieldsAdded,
+    fieldsRemoved,
+    fieldsChanged,
+    elementsAdded,
+    elementsRemoved,
+    elementsChanged,
+    settingsChanged,
+  };
 }
 
 export function describeResolvedFieldChange(change: {
@@ -295,6 +364,19 @@ export function describeResolvedFieldChange(change: {
   return out;
 }
 
+function describeElement(el: LayoutElement | undefined): string {
+  if (!el) return 'Element';
+  const props = (el.props ?? {}) as Record<string, unknown>;
+  if (el.type === 'heading')
+    return `Heading: ${String(props.text ?? '')}`.trim();
+  if (el.type === 'richtext') return 'Rich text';
+  if (el.type === 'section')
+    return `Section: ${String(props.title ?? '')}`.trim();
+  if (el.type === 'logo') return 'Logo';
+  if (el.type === 'divider') return 'Divider';
+  return el.type;
+}
+
 export function describeResolvedDiff(
   diff: ResolvedFormDiff,
   before: ResolvedForm,
@@ -302,6 +384,8 @@ export function describeResolvedDiff(
 ): DescribedChange[] {
   const b = visibleFieldMap(before);
   const a = visibleFieldMap(after);
+  const be = elementMap(before);
+  const ae = elementMap(after);
   const changes: DescribedChange[] = [];
   for (const key of diff.fieldsAdded)
     changes.push({ key, kind: 'added', label: a.get(key)?.label ?? key });
@@ -309,6 +393,57 @@ export function describeResolvedDiff(
     changes.push({ key, kind: 'removed', label: b.get(key)?.label ?? key });
   for (const c of diff.fieldsChanged)
     changes.push(...describeResolvedFieldChange(c));
+
+  for (const id of diff.elementsAdded)
+    changes.push({
+      key: id,
+      kind: 'added',
+      label: describeElement(ae.get(id)),
+    });
+  for (const id of diff.elementsRemoved)
+    changes.push({
+      key: id,
+      kind: 'removed',
+      label: describeElement(be.get(id)),
+    });
+  for (const c of diff.elementsChanged) {
+    const label = describeElement(c.after);
+    // Try to produce a more specific text for common prop changes
+    const beforeText = JSON.stringify(c.before.props ?? {});
+    const afterText = JSON.stringify(c.after.props ?? {});
+    if (beforeText !== afterText) {
+      changes.push({
+        key: c.id,
+        kind: 'changed',
+        label,
+        before: beforeText,
+        after: afterText,
+      });
+    } else {
+      changes.push({ key: c.id, kind: 'changed', label });
+    }
+  }
+
+  for (const s of diff.settingsChanged) {
+    const labelMap: Record<string, string> = {
+      title: 'Form title',
+      about: 'Form description',
+      companyName: 'Company name',
+      logoUrl: 'Logo URL',
+      submitLabel: 'Submit button text',
+      successMessage: 'Success message',
+      formWidth: 'Form width',
+      layoutColumns: 'Layout columns',
+      mobileLayoutColumns: 'Mobile layout columns',
+    };
+    changes.push({
+      key: String(s.key),
+      kind: 'changed',
+      label: labelMap[String(s.key)] ?? String(s.key),
+      before: (s.before as string | boolean | null | undefined) ?? null,
+      after: (s.after as string | boolean | null | undefined) ?? null,
+    });
+  }
   return changes;
 }
 

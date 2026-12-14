@@ -38,7 +38,11 @@ export interface FormsRepository {
   getById(id: string): Promise<FormRecord | null>;
   getBySlug(slug: string): Promise<FormRecord | null>;
   create(input: CreateFormInput): Promise<FormRecord>;
-  updateDraft(formId: string, draft: FormContent): Promise<FormRecord>;
+  updateDraft(
+    formId: string,
+    draft: FormContent,
+    pendingPropagation?: FormRecord['pendingPropagation'],
+  ): Promise<FormRecord>;
   updateMeta(
     formId: string,
     patch: { name?: string; familyName?: string | null },
@@ -131,7 +135,7 @@ export function createInMemoryFormsRepository(
         return clone(form);
       });
     },
-    async updateDraft(formId, draft) {
+    async updateDraft(formId, draft, pendingPropagation) {
       return withDelay(() => {
         if (failNextDraftSave) {
           failNextDraftSave = false;
@@ -142,6 +146,9 @@ export function createInMemoryFormsRepository(
         const updated: FormRecord = {
           ...store[idx],
           draft: clone(draft),
+          ...(pendingPropagation !== undefined
+            ? { pendingPropagation: pendingPropagation ?? null }
+            : {}),
           updatedAt: new Date().toISOString(),
         };
         store = store.map((f) => (f.id === formId ? updated : f));
@@ -212,6 +219,7 @@ export function createInMemoryFormsRepository(
           versions: [...form.versions, version],
           publishedVersionId: version.id,
           draft: null,
+          pendingPropagation: null,
           updatedAt: new Date().toISOString(),
         };
         store = store.map((f) => (f.id === formId ? updated : f));

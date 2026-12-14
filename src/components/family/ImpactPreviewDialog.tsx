@@ -64,6 +64,9 @@ export function ImpactPreviewDialog({
   onCancel,
   propagateToDescendants = false,
   onPropagateChange,
+  mode = 'publish',
+  selectedFormIds,
+  onSelectedFormIdsChange,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -72,20 +75,28 @@ export function ImpactPreviewDialog({
   onCancel: () => void;
   propagateToDescendants?: boolean;
   onPropagateChange?: (value: boolean) => void;
+  mode?: 'publish' | 'draft';
+  selectedFormIds?: string[];
+  onSelectedFormIdsChange?: (ids: string[]) => void;
 }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   const toggle = (id: string) =>
     setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
 
+  const isDraft = mode === 'draft';
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[85vh] flex-col overflow-hidden sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Publish impact preview</DialogTitle>
+          <DialogTitle>
+            {isDraft ? 'Save impact preview' : 'Publish impact preview'}
+          </DialogTitle>
           <DialogDescription>
-            Publishing this parent form can affect inheriting child forms.
-            Review the changes and choose how they should be applied.
+            {isDraft
+              ? 'Saving this draft can affect inheriting child forms. Choose whether this change is for this form only or should apply to all inheriting forms on publish.'
+              : 'Publishing this parent form can affect inheriting child forms. Review the changes and choose how they should be applied.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -106,11 +117,13 @@ export function ImpactPreviewDialog({
                 item below shows the resolved changes detected for that child
                 form.
               </li>
-              <li>
-                • <span className="text-foreground">Key conflict:</span> a child
-                already has its own field with the same key the parent is
-                publishing.
-              </li>
+              {!isDraft ? (
+                <li>
+                  • <span className="text-foreground">Key conflict:</span> a
+                  child already has its own field with the same key the parent
+                  is publishing.
+                </li>
+              ) : null}
             </ul>
           </div>
 
@@ -151,7 +164,12 @@ export function ImpactPreviewDialog({
                     name="propagate"
                     className="mt-1"
                     checked={propagateToDescendants}
-                    onChange={() => onPropagateChange(true)}
+                    onChange={() => {
+                      onPropagateChange(true);
+                      if (onSelectedFormIdsChange) {
+                        onSelectedFormIdsChange(items.map((i) => i.formId));
+                      }
+                    }}
                   />
                   <div>
                     <div className="font-medium">All inheriting forms</div>
@@ -160,6 +178,11 @@ export function ImpactPreviewDialog({
                       newly published parent version, so they receive the parent
                       changes.
                     </div>
+                    {propagateToDescendants && onSelectedFormIdsChange ? (
+                      <div className="text-muted-foreground mt-2 text-xs">
+                        Select which forms below should receive these changes.
+                      </div>
+                    ) : null}
                   </div>
                 </label>
               </div>
@@ -167,36 +190,68 @@ export function ImpactPreviewDialog({
           ) : null}
 
           <div className="space-y-3">
+            {items.length === 0 ? (
+              <div className="text-muted-foreground rounded-md border border-dashed p-4 text-sm">
+                No other forms are affected.
+              </div>
+            ) : null}
             {items.map((item) => {
               const isOpen = expanded[item.formId] ?? true;
+              const selectable =
+                !!propagateToDescendants && !!onSelectedFormIdsChange;
+              const checked = selectedFormIds?.includes(item.formId) ?? true;
               return (
-                <div key={item.formId} className="rounded-md border">
-                  <button
-                    type="button"
-                    className="flex w-full items-center justify-between gap-2 p-3 text-left"
-                    onClick={() => toggle(item.formId)}
-                    aria-expanded={isOpen}
-                  >
-                    <div className="flex min-w-0 items-center gap-2">
-                      {isOpen ? (
-                        <ChevronDown className="size-4 shrink-0" />
-                      ) : (
-                        <ChevronRight className="size-4 shrink-0" />
-                      )}
-                      <span className="truncate font-medium">
-                        {item.formName}
-                      </span>
-                      {item.hasKeyConflict ? (
-                        <Badge variant="destructive" className="gap-1">
-                          <AlertTriangle className="size-3" /> Key conflict
-                        </Badge>
-                      ) : null}
-                    </div>
-                    <Badge variant="secondary" className="shrink-0">
-                      {item.changes.length} change
-                      {item.changes.length === 1 ? '' : 's'}
-                    </Badge>
-                  </button>
+                <div
+                  key={item.formId}
+                  className={cn(
+                    'rounded-md border',
+                    selectable && !checked && 'opacity-60',
+                  )}
+                >
+                  <div className="flex w-full items-center gap-2 p-3">
+                    {selectable ? (
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${item.formName}`}
+                        checked={checked}
+                        onChange={(e) => {
+                          const next = new Set(
+                            selectedFormIds ?? items.map((i) => i.formId),
+                          );
+                          if (e.target.checked) next.add(item.formId);
+                          else next.delete(item.formId);
+                          onSelectedFormIdsChange(Array.from(next));
+                        }}
+                        className="mt-0.5"
+                      />
+                    ) : null}
+                    <button
+                      type="button"
+                      className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left"
+                      onClick={() => toggle(item.formId)}
+                      aria-expanded={isOpen}
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        {isOpen ? (
+                          <ChevronDown className="size-4 shrink-0" />
+                        ) : (
+                          <ChevronRight className="size-4 shrink-0" />
+                        )}
+                        <span className="truncate font-medium">
+                          {item.formName}
+                        </span>
+                        {item.hasKeyConflict ? (
+                          <Badge variant="destructive" className="gap-1">
+                            <AlertTriangle className="size-3" /> Key conflict
+                          </Badge>
+                        ) : null}
+                      </div>
+                      <Badge variant="secondary" className="shrink-0">
+                        {item.changes.length} change
+                        {item.changes.length === 1 ? '' : 's'}
+                      </Badge>
+                    </button>
+                  </div>
                   {isOpen ? (
                     <div className="border-t px-3 py-2">
                       {item.changes.length === 0 ? (
@@ -226,12 +281,36 @@ export function ImpactPreviewDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onCancel}>
-            Cancel publish
-          </Button>
-          <Button onClick={onContinue}>
-            {propagateToDescendants ? 'Continue and apply to all' : 'Continue'}
-          </Button>
+          {isDraft ? (
+            <>
+              <Button variant="outline" onClick={onCancel}>
+                Cancel
+              </Button>
+              <Button onClick={onContinue}>
+                {propagateToDescendants
+                  ? 'Save (apply to all on publish)'
+                  : 'Save draft'}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="outline" onClick={onCancel}>
+                Cancel publish
+              </Button>
+              <Button
+                onClick={onContinue}
+                disabled={
+                  !!propagateToDescendants &&
+                  !!onSelectedFormIdsChange &&
+                  (selectedFormIds?.length ?? 0) === 0
+                }
+              >
+                {propagateToDescendants
+                  ? 'Continue and apply to selected'
+                  : 'Continue'}
+              </Button>
+            </>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
