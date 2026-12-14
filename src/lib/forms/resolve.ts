@@ -17,6 +17,8 @@ type ResolvedNode =
       element: LayoutElement;
       origin: 'inherited' | 'own';
       sourceFormId: string;
+      locked?: boolean;
+      lockedByFormId?: string;
     };
 
 function nodeToItem(node: ResolvedNode): ResolvedItem {
@@ -28,6 +30,8 @@ function nodeToItem(node: ResolvedNode): ResolvedItem {
     element: node.element,
     origin: node.origin,
     sourceFormId: node.sourceFormId,
+    locked: node.locked,
+    lockedByFormId: node.lockedByFormId,
   };
 }
 
@@ -42,12 +46,28 @@ function applyOverridesAndLocks(
 
   for (const node of nodes) {
     if (node.kind === 'element') {
-      const override = elementOverrides[node.id];
-      if (override?.props) {
-        node.element = {
-          ...node.element,
-          props: { ...(node.element.props ?? {}), ...override.props },
-        };
+      if (!node.locked) {
+        const override = elementOverrides[node.id];
+        if (override) {
+          node.element = {
+            ...node.element,
+            ...(override.hidden !== undefined
+              ? { hidden: override.hidden }
+              : {}),
+            ...(override.sectionLabel !== undefined
+              ? { sectionLabel: override.sectionLabel }
+              : {}),
+            props: override.props
+              ? { ...(node.element.props ?? {}), ...override.props }
+              : { ...(node.element.props ?? {}) },
+          };
+        }
+      }
+      if (locks.has(node.id) && !node.locked) {
+        node.locked = true;
+        node.lockedByFormId = formId;
+      } else if (locks.has(node.id) && node.locked && !node.lockedByFormId) {
+        node.lockedByFormId = formId;
       }
       continue;
     }
@@ -115,13 +135,18 @@ function ownFieldToResolved(
 
 function buildOwnNodes(content: FormContent, formId: string): ResolvedNode[] {
   const lockSet = new Set(content.locks ?? []);
-  const elementNodes: ResolvedNode[] = (content.elements ?? []).map((el) => ({
-    kind: 'element',
-    id: el.id,
-    element: { ...el, props: { ...(el.props ?? {}) } },
-    origin: 'own' as const,
-    sourceFormId: formId,
-  }));
+  const elementNodes: ResolvedNode[] = (content.elements ?? []).map((el) => {
+    const locked = lockSet.has(el.id);
+    return {
+      kind: 'element',
+      id: el.id,
+      element: { ...el, props: { ...(el.props ?? {}) } },
+      origin: 'own' as const,
+      sourceFormId: formId,
+      locked,
+      lockedByFormId: locked ? formId : undefined,
+    };
+  });
 
   const fieldNodes: ResolvedNode[] = (content.ownFields ?? []).map((f) => {
     const locked = lockSet.has(f.key);
@@ -192,6 +217,7 @@ export function resolveForm(
           const node = nodes.find((n) => n.id === id);
           if (!node) return false;
           if (node.kind === 'field' && node.field.locked) return false;
+          if (node.kind === 'element' && node.locked) return false;
           return true;
         }),
       );

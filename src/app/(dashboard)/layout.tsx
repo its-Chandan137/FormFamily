@@ -75,7 +75,7 @@ import { cn } from '@/lib/utils';
 
 const workspaceLinks = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/forms', label: 'Forms', icon: FileText },
+  { href: '/pages', label: 'Pages', icon: FileText },
   { href: '/families', label: 'Family graph', icon: GitBranch },
   { href: '/submissions', label: 'Submissions', icon: TableProperties },
 ];
@@ -91,8 +91,9 @@ function getBreadcrumbs(pathname: string, formNameById: Map<string, string>) {
   const crumbs: { label: string; href?: string }[] = [];
   const labels: Record<string, string> = {
     dashboard: 'Dashboard',
-    forms: 'Forms',
-    new: 'Create form',
+    pages: 'Pages',
+    forms: 'Pages',
+    new: 'Create page',
     families: 'Family graph',
     submissions: 'Submissions',
     'field-library': 'Field library',
@@ -108,7 +109,11 @@ function getBreadcrumbs(pathname: string, formNameById: Map<string, string>) {
     acc += `/${part}`;
     const prev = parts[i - 1];
     let label = labels[part] ?? part;
-    if (prev === 'forms' && part !== 'new' && formNameById.has(part)) {
+    if (
+      (prev === 'forms' || prev === 'pages') &&
+      part !== 'new' &&
+      formNameById.has(part)
+    ) {
       label = formNameById.get(part)!;
     }
     if (part.startsWith('form_') && formNameById.has(part)) {
@@ -118,11 +123,11 @@ function getBreadcrumbs(pathname: string, formNameById: Map<string, string>) {
     let href = isLast ? undefined : acc;
     if (
       !isLast &&
-      prev === 'forms' &&
+      (prev === 'forms' || prev === 'pages') &&
       part !== 'new' &&
       formNameById.has(part)
     ) {
-      href = `/forms/${part}/edit`;
+      href = `/pages/${part}/edit`;
     }
     crumbs.push({ label, href });
   }
@@ -229,9 +234,12 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   ) => {
     const active =
       pathname === link.href ||
-      (link.href !== '/forms' && pathname.startsWith(link.href + '/')) ||
-      (link.href === '/forms' &&
-        (pathname === '/forms' ||
+      (link.href !== '/pages' && pathname.startsWith(link.href + '/')) ||
+      (link.href === '/pages' &&
+        (pathname === '/pages' ||
+          pathname === '/forms' ||
+          (pathname.startsWith('/pages/') &&
+            !pathname.startsWith('/pages/new')) ||
           (pathname.startsWith('/forms/') &&
             !pathname.startsWith('/forms/new'))));
     const Icon = link.icon;
@@ -302,16 +310,16 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 
       <div className={cn('px-2 pb-2', rail && 'flex justify-center px-1.5')}>
         <Link
-          href="/forms/new"
+          href="/pages/new"
           onClick={onNavigate}
-          title={rail ? 'New form' : undefined}
+          title={rail ? 'New page' : undefined}
           className={cn(
             'bg-primary text-primary-foreground focus-visible:ring-ring inline-flex h-9 items-center justify-center gap-1.5 rounded-md text-sm font-medium shadow-xs transition-colors hover:bg-[#4338CA] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none dark:hover:bg-[#5558E3]',
             rail ? 'w-9 px-0' : 'w-full px-3.5',
           )}
         >
           <Plus className="size-4" aria-hidden />
-          {!rail ? 'New form' : null}
+          {!rail ? 'New page' : null}
         </Link>
       </div>
 
@@ -632,7 +640,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
           <CommandGroup heading="Pages">
             {[
               { label: 'Dashboard', href: '/dashboard' },
-              { label: 'Forms', href: '/forms' },
+              { label: 'Pages', href: '/pages' },
               { label: 'Family graph', href: '/families' },
               { label: 'Submissions', href: '/submissions' },
               { label: 'Field library', href: '/field-library' },
@@ -654,10 +662,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             <CommandItem
               onSelect={() => {
                 setCmdOpen(false);
-                router.push('/forms/new');
+                router.push('/pages/new');
               }}
             >
-              <Plus className="size-4" /> New form
+              <Plus className="size-4" /> New page
             </CommandItem>
             <CommandItem
               onSelect={() => {
@@ -682,13 +690,13 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             </CommandItem>
           </CommandGroup>
           {forms.length > 0 ? (
-            <CommandGroup heading="Forms">
+            <CommandGroup heading="Pages">
               {forms.slice(0, 12).map((f) => (
                 <CommandItem
                   key={f.id}
                   onSelect={() => {
                     setCmdOpen(false);
-                    router.push(`/forms/${f.id}/edit`);
+                    router.push(`/pages/${f.id}/edit`);
                   }}
                 >
                   <FileText className="size-4" /> {f.name}

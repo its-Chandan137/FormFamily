@@ -1,4 +1,6 @@
 ﻿import { START_ANCHOR } from '@/lib/constants';
+import { resolveForm } from '@/lib/forms/resolve';
+import { createJsocLandingPageContent } from './jsocTemplate';
 import type {
   FormContent,
   FormRecord,
@@ -1801,16 +1803,30 @@ const gratitudeDraft: FormContent = {
   locks: [],
 };
 
+const jsocContent = createJsocLandingPageContent();
+const jsocResolved = resolveForm([jsocContent], ['form_gratitude']);
+
 export const mockForms: FormRecord[] = [
   {
     id: 'form_gratitude',
     orgId: 'org_1',
     parentFormId: null,
-    name: 'Gratitude Initiative Application',
-    slug: 'gratitude-initiative-application',
-    publishedVersionId: null,
-    versions: [],
-    draft: gratitudeDraft,
+    name: 'Gratitude Initiative — JSOC Landing Page',
+    familyName: 'Gratitude Initiative Pages',
+    slug: 'gratitude-initiative-jsoc',
+    publishedVersionId: 'ver_jsoc_1',
+    versions: [
+      {
+        id: 'ver_jsoc_1',
+        formId: 'form_gratitude',
+        versionNumber: 1,
+        status: 'published',
+        content: jsocContent,
+        resolvedSnapshot: jsocResolved,
+        publishedAt: iso('2026-12-08T09:00:00Z'),
+      },
+    ],
+    draft: jsocContent,
     createdAt: iso('2026-12-08T09:00:00Z'),
     updatedAt: iso('2026-12-08T09:00:00Z'),
   },

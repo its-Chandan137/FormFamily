@@ -69,6 +69,7 @@ import {
   type DescribedChange,
 } from '@/lib/forms';
 import type {
+  ElementType,
   FieldType,
   FormContent,
   FormRecord,
@@ -76,6 +77,10 @@ import type {
   OwnField,
   ResolvedItem,
 } from '@/types';
+import {
+  getDefaultElementProps,
+  SECTION_REGISTRY,
+} from '@/lib/builder/sections';
 import { AutosaveIndicator } from './AutosaveIndicator';
 import { BuilderCanvas } from './BuilderCanvas';
 import { BuilderPalette, type PaletteItemDef } from './BuilderPalette';
@@ -252,7 +257,79 @@ const PALETTE_ITEMS: PaletteItemDef[] = [
     preset: true,
   },
 
-  // Elements
+  // Page Sections
+  {
+    kind: 'element',
+    type: 'page_header',
+    label: SECTION_REGISTRY.page_header.label,
+  },
+  {
+    kind: 'element',
+    type: 'hero_banner',
+    label: SECTION_REGISTRY.hero_banner.label,
+  },
+  {
+    kind: 'element',
+    type: 'sticky_nav',
+    label: SECTION_REGISTRY.sticky_nav.label,
+  },
+  {
+    kind: 'element',
+    type: 'banner_cta',
+    label: SECTION_REGISTRY.banner_cta.label,
+  },
+  {
+    kind: 'element',
+    type: 'split_feature',
+    label: SECTION_REGISTRY.split_feature.label,
+  },
+  {
+    kind: 'element',
+    type: 'testimonial',
+    label: SECTION_REGISTRY.testimonial.label,
+  },
+  {
+    kind: 'element',
+    type: 'icon_pillars',
+    label: SECTION_REGISTRY.icon_pillars.label,
+  },
+  {
+    kind: 'element',
+    type: 'stats_grid',
+    label: SECTION_REGISTRY.stats_grid.label,
+  },
+  {
+    kind: 'element',
+    type: 'logo_strip',
+    label: SECTION_REGISTRY.logo_strip.label,
+  },
+  {
+    kind: 'element',
+    type: 'content_columns',
+    label: SECTION_REGISTRY.content_columns.label,
+  },
+  {
+    kind: 'element',
+    type: 'accordion',
+    label: SECTION_REGISTRY.accordion.label,
+  },
+  {
+    kind: 'element',
+    type: 'form_section',
+    label: SECTION_REGISTRY.form_section.label,
+  },
+  {
+    kind: 'element',
+    type: 'trust_donate',
+    label: SECTION_REGISTRY.trust_donate.label,
+  },
+  {
+    kind: 'element',
+    type: 'site_footer',
+    label: SECTION_REGISTRY.site_footer.label,
+  },
+
+  // Basic Elements
   { kind: 'element', type: 'logo', label: 'Logo' },
   { kind: 'element', type: 'heading', label: 'Heading' },
   { kind: 'element', type: 'richtext', label: 'Rich text' },
@@ -315,7 +392,7 @@ export function BuilderEditor({ formId }: { formId: string }) {
   const [detachOpen, setDetachOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [canvasTab, setCanvasTab] = useState<
-    'build' | 'settings' | 'integrations'
+    'build' | 'settings' | 'integrations' | 'prompt-help'
   >('build');
   const [zoom, setZoom] = useState(100);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -550,26 +627,23 @@ export function BuilderEditor({ formId }: { formId: string }) {
       setAnnounce(`Added ${own.label} to canvas`);
     } else {
       const id = `el_${item.type}_${nanoid(6)}`;
+      const elType = item.type as ElementType;
+      const defaultProps = getDefaultElementProps(elType);
+      if (elType === 'logo' && draft.settings.companyName) {
+        defaultProps.alt = draft.settings.companyName;
+      }
       const el: LayoutElement = {
         id,
-        type: item.type as LayoutElement['type'],
-        props:
-          item.type === 'heading'
-            ? { text: 'Heading' }
-            : item.type === 'richtext'
-              ? { html: '<p>About this role...</p>' }
-              : item.type === 'section'
-                ? { title: 'Section', description: '' }
-                : item.type === 'logo'
-                  ? { src: '', alt: draft.settings.companyName ?? 'Logo' }
-                  : {},
+        type: elType,
+        props: defaultProps,
         insertAfter,
+        hidden: false,
       };
       const next = clone(draft);
       next.elements.push(el);
       applyEdit(next);
       selectItem(id);
-      setAnnounce(`Added ${item.label} element to canvas`);
+      setAnnounce(`Added ${item.label} section to canvas`);
     }
   };
 
@@ -752,18 +826,36 @@ export function BuilderEditor({ formId }: { formId: string }) {
     const reordered = ids.slice();
     reordered.splice(oldIndex, 1);
     reordered.splice(newIndex, 0, activeStr);
-    const pos = reordered.indexOf(activeStr);
-    const prevId = pos <= 0 ? START_ANCHOR : reordered[pos - 1];
+    const reorderedIndex = new Map(reordered.map((id, idx) => [id, idx]));
     const next = clone(draft);
+
     if (isOwnCanvasItem(activeItem, form.id)) {
-      if (activeItem.kind === 'field') {
-        const f = next.ownFields.find((x) => x.key === activeStr);
-        if (f) f.insertAfter = prevId;
-      } else {
-        const el = next.elements.find((x) => x.id === activeStr);
-        if (el) el.insertAfter = prevId;
+      // Re-sequence own elements & own fields in the new order so anchor resolution is deterministic
+      const ownElOrder = reordered.filter((id) =>
+        next.elements.some((e) => e.id === id),
+      );
+      next.elements.sort(
+        (a, b) =>
+          (reorderedIndex.get(a.id) ?? 0) - (reorderedIndex.get(b.id) ?? 0),
+      );
+      for (let i = 0; i < ownElOrder.length; i++) {
+        const el = next.elements.find((e) => e.id === ownElOrder[i]);
+        if (el) {
+          el.insertAfter = i === 0 ? START_ANCHOR : ownElOrder[i - 1];
+        }
+      }
+
+      next.ownFields.sort(
+        (a, b) =>
+          (reorderedIndex.get(a.key) ?? 0) - (reorderedIndex.get(b.key) ?? 0),
+      );
+      for (const f of next.ownFields) {
+        const posInAll = reorderedIndex.get(f.key) ?? 0;
+        f.insertAfter = posInAll <= 0 ? START_ANCHOR : reordered[posInAll - 1];
       }
     } else {
+      const pos = reordered.indexOf(activeStr);
+      const prevId = pos <= 0 ? START_ANCHOR : reordered[pos - 1];
       next.positionOverrides = {
         ...(next.positionOverrides ?? {}),
         [activeStr]: prevId,
@@ -771,8 +863,60 @@ export function BuilderEditor({ formId }: { formId: string }) {
     }
     applyEdit(next);
     setAnnounce(
-      `Moved ${resolvedItemLabel(activeItem)} to position ${pos + 1} of ${resolved.items.length}`,
+      `Moved ${resolvedItemLabel(activeItem)} to position ${newIndex + 1} of ${resolved.items.length}`,
     );
+  };
+
+  const moveItem = (id: string, direction: 'up' | 'down') => {
+    if (!form || !draft || !resolved) return;
+    const oldIndex = resolved.items.findIndex((i) => getItemId(i) === id);
+    if (oldIndex === -1) return;
+    const newIndex =
+      direction === 'up'
+        ? Math.max(0, oldIndex - 1)
+        : Math.min(resolved.items.length - 1, oldIndex + 1);
+    if (newIndex === oldIndex) return;
+    const activeItem = resolved.items[oldIndex];
+    if (activeItem.kind === 'field' && activeItem.field.locked) return;
+    if (activeItem.kind === 'element' && activeItem.locked) return;
+
+    const ids = resolved.items.map(getItemId);
+    const reordered = ids.slice();
+    reordered.splice(oldIndex, 1);
+    reordered.splice(newIndex, 0, id);
+    const reorderedIndex = new Map(reordered.map((x, idx) => [x, idx]));
+    const next = clone(draft);
+
+    if (isOwnCanvasItem(activeItem, form.id)) {
+      const ownElOrder = reordered.filter((x) =>
+        next.elements.some((e) => e.id === x),
+      );
+      next.elements.sort(
+        (a, b) =>
+          (reorderedIndex.get(a.id) ?? 0) - (reorderedIndex.get(b.id) ?? 0),
+      );
+      for (let i = 0; i < ownElOrder.length; i++) {
+        const el = next.elements.find((e) => e.id === ownElOrder[i]);
+        if (el) {
+          el.insertAfter = i === 0 ? START_ANCHOR : ownElOrder[i - 1];
+        }
+      }
+      next.ownFields.sort(
+        (a, b) =>
+          (reorderedIndex.get(a.key) ?? 0) - (reorderedIndex.get(b.key) ?? 0),
+      );
+      for (const f of next.ownFields) {
+        const posInAll = reorderedIndex.get(f.key) ?? 0;
+        f.insertAfter = posInAll <= 0 ? START_ANCHOR : reordered[posInAll - 1];
+      }
+    } else {
+      const prevId = newIndex <= 0 ? START_ANCHOR : reordered[newIndex - 1];
+      next.positionOverrides = {
+        ...(next.positionOverrides ?? {}),
+        [id]: prevId,
+      };
+    }
+    applyEdit(next);
   };
 
   const updateOwnField = (
@@ -802,6 +946,20 @@ export function BuilderEditor({ formId }: { formId: string }) {
       props: { ...(next.elements[idx].props ?? {}), ...(patch.props ?? {}) },
     };
     applyEdit(next, coalesceKey);
+  };
+  const toggleElementHidden = (id: string, hidden: boolean) => {
+    if (!draft) return;
+    const next = clone(draft);
+    const ownIdx = next.elements.findIndex((e) => e.id === id);
+    if (ownIdx !== -1) {
+      next.elements[ownIdx] = { ...next.elements[ownIdx], hidden };
+    } else {
+      next.elementOverrides = {
+        ...(next.elementOverrides ?? {}),
+        [id]: { ...(next.elementOverrides?.[id] ?? {}), hidden },
+      };
+    }
+    applyEdit(next);
   };
   const setOverride = (key: string, patch: Record<string, unknown>) => {
     if (!draft) return;
@@ -1260,7 +1418,7 @@ export function BuilderEditor({ formId }: { formId: string }) {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <Link
-                href="/forms"
+                href="/pages"
                 className="text-muted-foreground hover:text-foreground dark:bg-card inline-flex size-9 items-center justify-center rounded-md border bg-white transition-colors hover:bg-slate-50"
                 aria-label="Back to forms"
               >
@@ -1271,14 +1429,15 @@ export function BuilderEditor({ formId }: { formId: string }) {
                   {form.name}
                 </h1>
                 <p className="text-sm text-[#75809A]">
-                  Add questions, customize them, and publish when ready.
+                  Add page sections &amp; form fields, customize them, and
+                  publish when ready.
                 </p>
               </div>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link
-              href={`/forms/${form.id}/preview`}
+              href={`/pages/${form.id}/preview`}
               className={cn(
                 buttonVariants({ variant: 'outline', size: 'default' }),
                 'h-10 gap-2 border-[#E5E9F2] bg-white text-[#17213D] hover:bg-slate-50',
@@ -1324,7 +1483,7 @@ export function BuilderEditor({ formId }: { formId: string }) {
                   <History className="mr-2 size-4" /> Version history
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setCreateChildOpen(true)}>
-                  Create child form
+                  Create child page
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => setDetachOpen(true)}
@@ -1341,7 +1500,7 @@ export function BuilderEditor({ formId }: { formId: string }) {
                   className="text-destructive focus:text-destructive"
                   onClick={() => setDeleteOpen(true)}
                 >
-                  Delete form
+                  Delete page
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -1408,6 +1567,8 @@ export function BuilderEditor({ formId }: { formId: string }) {
                 onSelect={selectItem}
                 onRemoveOwn={removeOwn}
                 onDuplicateSelected={onDuplicateSelected}
+                onToggleElementHidden={toggleElementHidden}
+                onMoveItem={moveItem}
                 dragActive={!!activeId}
                 overId={overId}
                 canvasTab={canvasTab}
@@ -1433,7 +1594,7 @@ export function BuilderEditor({ formId }: { formId: string }) {
               />
             </div>
 
-            <div className="hidden h-full min-h-0 w-[235px] shrink-0 flex-col overflow-hidden xl:flex xl:w-[245px]">
+            <div className="hidden h-full min-h-0 w-[290px] shrink-0 flex-col overflow-hidden xl:flex xl:w-[320px]">
               <BuilderPropertiesPanel
                 form={form}
                 draft={draft}
@@ -1442,6 +1603,7 @@ export function BuilderEditor({ formId }: { formId: string }) {
                 onUpdateOwnField={updateOwnField}
                 onUpdateOwnElement={updateOwnElement}
                 onSetElementOverride={setElementOverride}
+                onToggleElementHidden={toggleElementHidden}
                 onSetOverride={setOverride}
                 onResetInherited={resetInherited}
                 onToggleLock={toggleLock}
@@ -1495,6 +1657,7 @@ export function BuilderEditor({ formId }: { formId: string }) {
               onUpdateOwnField={updateOwnField}
               onUpdateOwnElement={updateOwnElement}
               onSetElementOverride={setElementOverride}
+              onToggleElementHidden={toggleElementHidden}
               onSetOverride={setOverride}
               onResetInherited={resetInherited}
               onToggleLock={toggleLock}
@@ -1570,7 +1733,7 @@ export function BuilderEditor({ formId }: { formId: string }) {
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         formId={form.id}
-        onDeleted={() => router.push('/forms')}
+        onDeleted={() => router.push('/pages')}
       />
     </div>
   );

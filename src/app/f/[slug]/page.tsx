@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { bootstrapApp } from '@/store/bootstrap';
 import { createSubmission } from '@/store/slices/submissionsSlice';
+import { isPageSectionType } from '@/lib/builder/sections';
 import type { ResolvedForm } from '@/types';
 
 export default function PublicFormPage() {
@@ -113,34 +114,46 @@ export default function PublicFormPage() {
     );
   }
 
+  const isFullPage = snapshot.items.some(
+    (item) => item.kind === 'element' && isPageSectionType(item.element.type),
+  );
+
+  const renderer = (
+    <FormRenderer
+      resolved={snapshot}
+      submitting={submitting}
+      submitLabel={snapshot.settings.submitLabel}
+      onSubmit={async (answers) => {
+        try {
+          setSubmitting(true);
+          await dispatch(
+            createSubmission({
+              orgId: form.orgId,
+              formId: form.id,
+              formVersionId: publishedVersion.id,
+              answers,
+              ghlSyncStatus: 'pending',
+            }),
+          ).unwrap();
+          setSubmitted(true);
+          toast.success('Submission received');
+        } catch {
+          toast.error('Failed to submit');
+        } finally {
+          setSubmitting(false);
+        }
+      }}
+    />
+  );
+
+  if (isFullPage) {
+    return <div className="min-h-screen w-full bg-white">{renderer}</div>;
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#EEF2FF]/60 via-[#F7F8FA] to-[#F7F8FA] px-4 py-8 sm:py-12">
       <div className="border-border bg-surface mx-auto w-full max-w-[640px] rounded-2xl border p-6 shadow-sm sm:p-8">
-        <FormRenderer
-          resolved={snapshot}
-          submitting={submitting}
-          submitLabel={snapshot.settings.submitLabel}
-          onSubmit={async (answers) => {
-            try {
-              setSubmitting(true);
-              await dispatch(
-                createSubmission({
-                  orgId: form.orgId,
-                  formId: form.id,
-                  formVersionId: publishedVersion.id,
-                  answers,
-                  ghlSyncStatus: 'pending',
-                }),
-              ).unwrap();
-              setSubmitted(true);
-              toast.success('Application submitted');
-            } catch (e) {
-              toast.error('Failed to submit form');
-            } finally {
-              setSubmitting(false);
-            }
-          }}
-        />
+        {renderer}
       </div>
     </div>
   );

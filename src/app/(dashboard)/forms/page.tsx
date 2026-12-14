@@ -167,9 +167,9 @@ export default function FormsPage() {
   }, [filtered, forms]);
 
   const copyLink = async (slug: string) => {
-    const url = `${window.location.origin}/f/${slug}`;
+    const url = `${window.location.origin}/p/${slug}`;
     await navigator.clipboard.writeText(url);
-    toast.success('Public link copied');
+    toast.success('Public page link copied');
   };
 
   if (!initialized && !error) {
@@ -196,11 +196,11 @@ export default function FormsPage() {
     return (
       <div className="space-y-6">
         <PageHeader
-          title="Forms"
-          description="Manage forms, families, and publishing."
+          title="Pages"
+          description="Manage landing pages, page families, and publishing."
         />
         <ErrorState
-          title="Could not load forms"
+          title="Could not load pages"
           message={error}
           onRetry={() => void dispatch(bootstrapApp())}
         />
@@ -211,15 +211,15 @@ export default function FormsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Forms"
-        description="Manage forms, families, and publishing."
+        title="Pages"
+        description="Manage landing pages, page families, and publishing."
         actions={
           <Link
-            href="/forms/new"
+            href="/pages/new"
             className="bg-primary text-primary-foreground focus-visible:ring-ring inline-flex h-9 items-center justify-center gap-1.5 rounded-md px-3.5 text-sm font-medium shadow-xs transition-colors hover:bg-[#4338CA] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none dark:hover:bg-[#5558E3]"
           >
             <Plus className="size-4" aria-hidden />
-            New form
+            New page
           </Link>
         }
       />
@@ -232,7 +232,7 @@ export default function FormsPage() {
               aria-hidden
             />
             <Input
-              placeholder="Search forms..."
+              placeholder="Search pages..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="pl-9"
@@ -290,7 +290,7 @@ export default function FormsPage() {
                     {group.root.familyName ?? group.root.name}
                   </CardTitle>
                   <div className="text-muted-foreground text-xs">
-                    Family · {group.items.length} form
+                    Family · {group.items.length} page
                     {group.items.length > 1 ? 's' : ''}
                   </div>
                 </div>
@@ -320,7 +320,7 @@ export default function FormsPage() {
                           <TableRow
                             key={f.id}
                             className="cursor-pointer"
-                            onClick={() => router.push(`/forms/${f.id}/edit`)}
+                            onClick={() => router.push(`/pages/${f.id}/edit`)}
                           >
                             <TableCell>
                               <div
@@ -400,7 +400,7 @@ export default function FormsPage() {
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
                                       onClick={() =>
-                                        router.push(`/forms/${f.id}/edit`)
+                                        router.push(`/pages/${f.id}/edit`)
                                       }
                                     >
                                       <LayoutList className="mr-2 size-4" />{' '}
@@ -414,11 +414,11 @@ export default function FormsPage() {
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
                                       onClick={() =>
-                                        router.push(`/f/${f.slug}`)
+                                        router.push(`/p/${f.slug}`)
                                       }
                                     >
                                       <ExternalLink className="mr-2 size-4" />{' '}
-                                      Open public form
+                                      Open public page
                                     </DropdownMenuItem>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem
@@ -506,7 +506,7 @@ export default function FormsPage() {
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => router.push(`/forms/${f.id}/edit`)}
+                            onClick={() => router.push(`/pages/${f.id}/edit`)}
                           >
                             Open builder
                           </Button>
@@ -529,19 +529,19 @@ export default function FormsPage() {
 
         {groups.length === 0 ? (
           <EmptyState
-            title={forms.length === 0 ? 'No forms yet' : 'No forms found'}
+            title={forms.length === 0 ? 'No pages yet' : 'No pages found'}
             description={
               forms.length === 0
-                ? 'Create your first form to start collecting responses.'
+                ? 'Create your first landing page or start from the JSOC reference template.'
                 : 'Try adjusting your search or status filter.'
             }
             action={
               forms.length === 0 ? (
                 <Link
-                  href="/forms/new"
+                  href="/pages/new"
                   className="bg-primary text-primary-foreground focus-visible:ring-ring inline-flex h-9 items-center justify-center gap-1.5 rounded-md px-3.5 text-sm font-medium shadow-xs transition-colors hover:bg-[#4338CA] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none dark:hover:bg-[#5558E3]"
                 >
-                  Create form
+                  Create page
                 </Link>
               ) : (
                 <Button

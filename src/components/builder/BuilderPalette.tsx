@@ -5,6 +5,7 @@ import { useDraggable } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
 import { ChevronDown, Plus, Search, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { isPageSectionType, SECTION_REGISTRY } from '@/lib/builder/sections';
 import { FieldTypeIcon } from '@/components/shared/FieldTypeIcon';
 
 export interface PaletteItemDef {
@@ -171,6 +172,7 @@ const LAYOUT_TYPES = new Set([
 ]);
 
 function categorize(items: PaletteItemDef[]): CategoryDef[] {
+  const pageSections: PaletteItemDef[] = [];
   const common: PaletteItemDef[] = [];
   const contact: PaletteItemDef[] = [];
   const choices: PaletteItemDef[] = [];
@@ -179,14 +181,22 @@ function categorize(items: PaletteItemDef[]): CategoryDef[] {
   const presets: PaletteItemDef[] = [];
 
   for (const item of items) {
+    const sectionMeta =
+      item.kind === 'element'
+        ? SECTION_REGISTRY[item.type as keyof typeof SECTION_REGISTRY]
+        : undefined;
     const normalized: PaletteItemDef = {
       ...item,
       label: item.preset
         ? item.label
-        : (FRIENDLY_LABELS[item.type] ?? item.label),
+        : (sectionMeta?.label ?? FRIENDLY_LABELS[item.type] ?? item.label),
     };
     if (item.preset) {
       presets.push(normalized);
+      continue;
+    }
+    if (item.kind === 'element' && isPageSectionType(item.type)) {
+      pageSections.push(normalized);
       continue;
     }
     if (item.kind === 'element' || LAYOUT_TYPES.has(item.type)) {
@@ -219,6 +229,15 @@ function categorize(items: PaletteItemDef[]): CategoryDef[] {
     });
 
   const cats: CategoryDef[] = [];
+  const pageSectionsD = dedupe(pageSections);
+  if (pageSectionsD.length)
+    cats.push({
+      id: 'page_sections',
+      title: 'Page sections',
+      description:
+        'Hero, nav, split features, stats, testimonials, form & footer.',
+      items: pageSectionsD,
+    });
   const commonD = dedupe(common);
   if (commonD.length)
     cats.push({
@@ -280,7 +299,7 @@ export function BuilderPalette({
   onAdd: (item: PaletteItemDef) => void;
 }) {
   const [query, setQuery] = useState('');
-  const [openCategory, setOpenCategory] = useState<string>('common');
+  const [openCategory, setOpenCategory] = useState<string>('page_sections');
 
   const categories = useMemo(() => categorize(items), [items]);
   const filtered = useMemo(() => {
@@ -308,7 +327,7 @@ export function BuilderPalette({
           </div>
           <div>
             <h2 className="dark:text-foreground text-[15px] font-semibold text-[#17213D]">
-              Add to your form
+              Add to your page
             </h2>
             <p className="text-xs text-[#75809A]">Click or drag any item</p>
           </div>
@@ -319,7 +338,7 @@ export function BuilderPalette({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search for a field..."
+            placeholder="Search sections & fields..."
             className="dark:border-border dark:bg-background dark:text-foreground h-10 w-full rounded-lg border border-[#E5E9F2] bg-[#FBFCFE] pr-3 pl-9 text-sm text-[#17213D] outline-none placeholder:text-[#94A0B8] focus:border-[#5945F5] focus:ring-2 focus:ring-[#5945F5]/15"
           />
         </div>

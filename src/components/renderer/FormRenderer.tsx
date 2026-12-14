@@ -23,6 +23,8 @@ import {
 } from '@/components/ui/select';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Stepper } from '@/components/shared/Stepper';
+import { isPageSectionType } from '@/lib/builder/sections';
+import { PageSectionRenderer } from './PageSectionRenderer';
 import { cn } from '@/lib/utils';
 
 export interface FormRendererProps {
@@ -102,8 +104,19 @@ export function FormRenderer({
     renderKey: string,
   ) => {
     const { element } = item;
+    if (element.hidden) return null;
     if (!isVisibilityConditionMet(element.visibilityCondition, values))
       return null;
+    if (isPageSectionType(element.type)) {
+      return (
+        <PageSectionRenderer
+          key={renderKey}
+          element={element}
+          settings={resolved.settings}
+          previewMode={previewMode}
+        />
+      );
+    }
     const desktopCols = resolved.settings.layoutColumns ?? 1;
     const mobileCols = resolved.settings.mobileLayoutColumns ?? 1;
     const fullSpan = desktopCols > 1 || mobileCols > 1 ? 'col-span-full' : '';
@@ -743,6 +756,160 @@ export function FormRenderer({
   const isFirstStep = !steps || currentStepIndex === 0;
   const isLastStep = !steps || currentStepIndex === steps.length - 1;
 
+  const gridColumnsClass = (() => {
+    const desktop = resolved.settings.layoutColumns ?? 1;
+    const mobile = resolved.settings.mobileLayoutColumns ?? 1;
+    if (previewMode === 'mobile') {
+      if (mobile <= 1) return 'space-y-5';
+      return cn('grid gap-5', mobile === 2 ? 'grid-cols-2' : 'grid-cols-1');
+    }
+    if (desktop <= 1 && mobile <= 1) return 'space-y-5';
+    const mobileClass =
+      mobile === 2
+        ? 'grid-cols-2'
+        : mobile >= 3
+          ? 'grid-cols-3'
+          : 'grid-cols-1';
+    const desktopClass =
+      desktop === 2
+        ? 'md:grid-cols-2'
+        : desktop === 3
+          ? 'md:grid-cols-3'
+          : 'md:grid-cols-1';
+    return cn('grid gap-5', mobileClass, desktopClass);
+  })();
+
+  const hasPageSections = resolved.items.some(
+    (item) => item.kind === 'element' && isPageSectionType(item.element.type),
+  );
+  const hasFormSectionElement = stepItems.some(
+    (item) => item.kind === 'element' && item.element.type === 'form_section',
+  );
+
+  if (hasPageSections) {
+    const fieldItems = stepItems.filter((item) => item.kind === 'field');
+    const nonPageElements = stepItems.filter(
+      (item) =>
+        item.kind === 'element' && !isPageSectionType(item.element.type),
+    );
+    const accentColor = resolved.settings.accentColor || '#a52225';
+
+    const formContentBlock = (customSubmitLabel?: string) => (
+      <div className="space-y-6">
+        {steps && steps.length > 0 ? (
+          <Stepper
+            steps={steps.map((s) => ({
+              id: s.id,
+              label: s.title,
+              description: s.description,
+            }))}
+            current={currentStepIndex}
+            className="mb-4"
+          />
+        ) : null}
+        <div className={cn(gridColumnsClass)}>
+          {nonPageElements.map((item, idx) =>
+            renderElement(
+              item as Extract<ResolvedItem, { kind: 'element' }>,
+              `el-inline-${idx}`,
+            ),
+          )}
+          {fieldItems.map((item, idx) =>
+            renderField(
+              item as Extract<ResolvedItem, { kind: 'field' }>,
+              `f-${(item as Extract<ResolvedItem, { kind: 'field' }>).field.key}-${idx}`,
+            ),
+          )}
+        </div>
+        {fieldItems.length > 0 ? (
+          <div className="flex items-center justify-between gap-2 pt-2">
+            {steps && !isFirstStep ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setCurrentStepIndex((i) => Math.max(0, i - 1))}
+              >
+                Previous
+              </Button>
+            ) : (
+              <span />
+            )}
+            {steps && !isLastStep ? (
+              <Button
+                type="button"
+                onClick={() =>
+                  setCurrentStepIndex((i) =>
+                    Math.min((steps?.length ?? 1) - 1, i + 1),
+                  )
+                }
+              >
+                Next
+              </Button>
+            ) : (
+              <Button
+                type="submit"
+                disabled={submitting || disableSubmit}
+                className="w-full px-8 py-2.5 text-sm font-bold tracking-wider text-white uppercase sm:w-auto"
+                style={{ backgroundColor: accentColor }}
+              >
+                {submitting
+                  ? 'Submitting…'
+                  : customSubmitLabel ||
+                    submitLabel ||
+                    resolved.settings.submitLabel ||
+                    'Submit'}
+              </Button>
+            )}
+          </div>
+        ) : null}
+      </div>
+    );
+
+    return (
+      <form onSubmit={handleSubmit} className="w-full" noValidate>
+        {stepItems.map((item, idx) => {
+          if (item.kind !== 'element') return null;
+          if (!isPageSectionType(item.element.type)) return null;
+          if (item.element.hidden) return null;
+          if (
+            !isVisibilityConditionMet(item.element.visibilityCondition, values)
+          )
+            return null;
+
+          if (item.element.type === 'form_section') {
+            const customSubmit =
+              typeof item.element.props?.submitLabel === 'string'
+                ? item.element.props.submitLabel
+                : undefined;
+            return (
+              <PageSectionRenderer
+                key={`sec-${item.element.id}-${idx}`}
+                element={item.element}
+                settings={resolved.settings}
+                previewMode={previewMode}
+                formChildren={formContentBlock(customSubmit)}
+              />
+            );
+          }
+
+          return (
+            <PageSectionRenderer
+              key={`sec-${item.element.id}-${idx}`}
+              element={item.element}
+              settings={resolved.settings}
+              previewMode={previewMode}
+            />
+          );
+        })}
+        {!hasFormSectionElement && fieldItems.length > 0 ? (
+          <div className="mx-auto max-w-3xl px-6 py-12">
+            {formContentBlock()}
+          </div>
+        ) : null}
+      </form>
+    );
+  }
+
   return (
     <form
       onSubmit={handleSubmit}
@@ -773,35 +940,7 @@ export function FormRenderer({
           className="mb-4"
         />
       ) : null}
-      <div
-        className={cn(
-          (() => {
-            const desktop = resolved.settings.layoutColumns ?? 1;
-            const mobile = resolved.settings.mobileLayoutColumns ?? 1;
-            if (previewMode === 'mobile') {
-              if (mobile <= 1) return 'space-y-5';
-              return cn(
-                'grid gap-5',
-                mobile === 2 ? 'grid-cols-2' : 'grid-cols-1',
-              );
-            }
-            if (desktop <= 1 && mobile <= 1) return 'space-y-5';
-            const mobileClass =
-              mobile === 2
-                ? 'grid-cols-2'
-                : mobile >= 3
-                  ? 'grid-cols-3'
-                  : 'grid-cols-1';
-            const desktopClass =
-              desktop === 2
-                ? 'md:grid-cols-2'
-                : desktop === 3
-                  ? 'md:grid-cols-3'
-                  : 'md:grid-cols-1';
-            return cn('grid gap-5', mobileClass, desktopClass);
-          })(),
-        )}
-      >
+      <div className={cn(gridColumnsClass)}>
         {stepItems.map((item, idx) => {
           const renderKey =
             item.kind === 'element'

@@ -16,6 +16,7 @@ import {
   resolveForm,
 } from '@/lib/forms';
 import { ErrorState } from '@/components/shared/ScreenStates';
+import { isPageSectionType } from '@/lib/builder/sections';
 import type { FormContent, FormRecord, ResolvedForm } from '@/types';
 
 function clone<T>(v: T): T {
@@ -99,11 +100,20 @@ export default function FormPreviewPage() {
     resolved = null;
   }
 
+  const isFullPage = !!resolved?.items.some(
+    (item) => item.kind === 'element' && isPageSectionType(item.element.type),
+  );
+
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
+    <div
+      className={cn(
+        'mx-auto space-y-4',
+        isFullPage ? 'max-w-7xl' : 'max-w-5xl',
+      )}
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
-          href={`/forms/${form.id}/edit`}
+          href={`/pages/${form.id}/edit`}
           className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }))}
         >
           <ArrowLeft className="mr-2 size-4" />
@@ -150,7 +160,8 @@ export default function FormPreviewPage() {
       {resolved ? (
         <div
           className={cn(
-            'bg-background rounded-lg border p-4 sm:p-8',
+            'bg-background overflow-hidden rounded-lg border',
+            isFullPage ? 'p-0' : 'p-4 sm:p-8',
             previewMode === 'mobile' ? 'mx-auto max-w-[390px]' : 'w-full',
           )}
         >

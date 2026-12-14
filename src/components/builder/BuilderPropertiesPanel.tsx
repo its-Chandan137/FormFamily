@@ -7,8 +7,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { RichTextEditor } from '@/components/builder/RichTextEditor';
+import { PageSectionProperties } from '@/components/builder/PageSectionProperties';
+import { ThemeAndMotionPicker } from '@/components/builder/ThemeAndMotionPicker';
 import { SegmentedControl } from '@/components/shared/SegmentedControl';
 import { FieldTypeIcon } from '@/components/shared/FieldTypeIcon';
+import { isPageSectionType, SECTION_REGISTRY } from '@/lib/builder/sections';
 import { cn } from '@/lib/utils';
 import type {
   FormContent,
@@ -53,6 +56,8 @@ function friendlyTypeLabel(type: string) {
     divider: 'Divider line',
     section: 'Section',
   };
+  const sectionMeta = SECTION_REGISTRY[type as keyof typeof SECTION_REGISTRY];
+  if (sectionMeta) return sectionMeta.label;
   return map[type] ?? type;
 }
 
@@ -661,6 +666,8 @@ function OwnElementProperties({
   onUpdate,
   onDelete,
   onDuplicate,
+  isLocked,
+  onToggleLock,
   steps,
   onSetStepId,
 }: {
@@ -669,6 +676,8 @@ function OwnElementProperties({
   onUpdate: (patch: Partial<LayoutElement>, coalesceKey?: string) => void;
   onDelete: () => void;
   onDuplicate: () => void;
+  isLocked: boolean;
+  onToggleLock: () => void;
   steps?: FormContent['steps'];
   onSetStepId?: (stepId: string | undefined) => void;
 }) {
@@ -683,11 +692,51 @@ function OwnElementProperties({
             <div className="text-sm font-semibold text-[#17213D]">
               {friendlyTypeLabel(element.type)}
             </div>
-            <div className="text-xs text-[#75809A]">Edit this item</div>
+            <div className="text-xs text-[#75809A]">Edit this section</div>
           </div>
         </div>
       </div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
+        <div className="flex items-center justify-between rounded-xl border border-[#E5E9F2] bg-[#FBFCFE] px-3 py-2.5">
+          <div>
+            <div className="text-sm font-medium text-[#17213D]">
+              Include on page
+            </div>
+            <div className="text-xs text-[#75809A]">
+              Toggle off to exclude without deleting
+            </div>
+          </div>
+          <Switch
+            checked={!element.hidden}
+            onCheckedChange={(checked) => onUpdate({ hidden: !checked })}
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs font-medium text-[#17213D]">
+            Section label (for outline)
+          </Label>
+          <Input
+            className="h-9 border-[#E5E9F2] text-sm"
+            value={element.sectionLabel ?? ''}
+            placeholder={friendlyTypeLabel(element.type)}
+            onChange={(e) =>
+              onUpdate(
+                { sectionLabel: e.target.value },
+                `el.${element.id}.sectionLabel`,
+              )
+            }
+          />
+        </div>
+
+        {isPageSectionType(element.type) ? (
+          <PageSectionProperties
+            element={element}
+            onChangeProps={(props, coalesceKey) =>
+              onUpdate({ props }, coalesceKey)
+            }
+          />
+        ) : null}
         {element.type === 'heading' ? (
           <div className="space-y-1.5">
             <Label>Heading text</Label>
@@ -805,7 +854,21 @@ function OwnElementProperties({
           </div>
         ) : null}
 
-        <SimpleSection title="More options" description="Advanced settings">
+        <SimpleSection
+          title="More options"
+          description="Lock & visibility rules"
+        >
+          <div className="flex items-center justify-between rounded-lg border border-[#E5E9F2] px-3 py-2.5">
+            <div>
+              <div className="text-xs font-medium text-[#17213D]">
+                Lock for child pages
+              </div>
+              <div className="text-[11px] text-[#75809A]">
+                Prevent child pages from editing or excluding
+              </div>
+            </div>
+            <Switch checked={isLocked} onCheckedChange={onToggleLock} />
+          </div>
           <VisibilityEditor
             resolvedItems={resolvedItems}
             value={element.visibilityCondition}
@@ -840,6 +903,7 @@ function InheritedProperties({
   resolvedItems,
   onSetOverride,
   onSetElementOverride,
+  onToggleElementHidden,
   onResetInherited,
 }: {
   item: ResolvedItem;
@@ -850,6 +914,7 @@ function InheritedProperties({
     props: Record<string, unknown>,
     coalesceKey?: string,
   ) => void;
+  onToggleElementHidden?: (id: string, hidden: boolean) => void;
   onResetInherited: (key: string) => void;
 }) {
   const isField = item.kind === 'field';
@@ -857,12 +922,14 @@ function InheritedProperties({
   const label = isField
     ? item.field.label
     : String(
-        item.element.props.title ??
+        item.element.sectionLabel ??
+          item.element.props.heading ??
+          item.element.props.title ??
           item.element.props.text ??
           friendlyTypeLabel(item.element.type),
       );
   const id = isField ? item.field.key : item.element.id;
-  const locked = isField && item.field.locked;
+  const locked = isField ? item.field.locked : !!item.locked;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -971,6 +1038,32 @@ function InheritedProperties({
           </>
         ) : (
           <>
+            <div className="flex items-center justify-between rounded-xl border border-[#E5E9F2] bg-[#FBFCFE] px-3 py-2.5">
+              <div>
+                <div className="text-sm font-medium text-[#17213D]">
+                  Include on page
+                </div>
+                <div className="text-xs text-[#75809A]">
+                  Exclude this inherited section on this page only
+                </div>
+              </div>
+              <Switch
+                checked={!item.element.hidden}
+                disabled={locked}
+                onCheckedChange={(checked) =>
+                  onToggleElementHidden?.(id, !checked)
+                }
+              />
+            </div>
+            {isPageSectionType(item.element.type) ? (
+              <PageSectionProperties
+                element={item.element}
+                disabled={locked}
+                onChangeProps={(props, coalesceKey) =>
+                  onSetElementOverride(id, props, coalesceKey)
+                }
+              />
+            ) : null}
             {item.element.type === 'heading' ? (
               <div className="space-y-1.5">
                 <Label>Heading text</Label>
@@ -1160,7 +1253,7 @@ function FormSettingsPanel({
           </div>
           <div>
             <div className="text-sm font-semibold text-[#17213D]">
-              Form settings
+              Page settings
             </div>
             <div className="text-xs text-[#75809A]">Customize your form</div>
           </div>
@@ -1168,7 +1261,7 @@ function FormSettingsPanel({
       </div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
         <div className="space-y-1.5">
-          <Label>Form name</Label>
+          <Label>Page name</Label>
           <Input
             className="h-11 border-[#E5E9F2]"
             value={localFormName}
@@ -1180,7 +1273,7 @@ function FormSettingsPanel({
             onKeyDown={(e) => {
               if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
             }}
-            placeholder="Form name"
+            placeholder="Page name"
           />
           <p className="text-xs text-[#75809A]">
             This is the name shown in the dashboard and family graph.
@@ -1203,12 +1296,12 @@ function FormSettingsPanel({
           />
           <p className="text-xs text-[#75809A]">
             {isRoot
-              ? 'Family name is stored on this root form and can differ from the form name.'
-              : 'Editing this updates the family name on the root form.'}
+              ? 'Family name is stored on this root page and can differ from the page name.'
+              : 'Editing this updates the family name on the root page.'}
           </p>
         </div>
         <div className="space-y-1.5">
-          <Label>Public form title</Label>
+          <Label>Public page title</Label>
           <Input
             className="h-11 border-[#E5E9F2]"
             value={s.title ?? ''}
@@ -1226,7 +1319,7 @@ function FormSettingsPanel({
             onChange={(e) =>
               onUpdateSettings({ about: e.target.value }, 'settings.about')
             }
-            placeholder="Tell people what this form is for..."
+            placeholder="Tell people what this page is for..."
           />
         </div>
         <div className="space-y-1.5">
@@ -1243,6 +1336,26 @@ function FormSettingsPanel({
             placeholder="Submit"
           />
         </div>
+        <SimpleSection
+          title="Theme & Animations"
+          description="Brand colors and scroll animations"
+          defaultOpen
+        >
+          <ThemeAndMotionPicker
+            compact
+            primaryColor={draft.settings.primaryColor || '#252b69'}
+            secondaryColor={draft.settings.secondaryColor || '#10165e'}
+            accentColor={draft.settings.accentColor || '#a52225'}
+            animationStyle={draft.settings.animationStyle ?? 'blur-reveal'}
+            onChangeColors={(colors) =>
+              onUpdateSettings(colors, 'settings.theme')
+            }
+            onChangeAnimation={(animationStyle) =>
+              onUpdateSettings({ animationStyle })
+            }
+          />
+        </SimpleSection>
+
         <SimpleSection
           title="Steps (multi-step)"
           description="Define steps to show a stepper"
@@ -1379,6 +1492,7 @@ export function BuilderPropertiesPanel({
   onUpdateOwnField,
   onUpdateOwnElement,
   onSetElementOverride,
+  onToggleElementHidden,
   onSetOverride,
   onResetInherited,
   onToggleLock,
@@ -1415,6 +1529,7 @@ export function BuilderPropertiesPanel({
     props: Record<string, unknown>,
     coalesceKey?: string,
   ) => void;
+  onToggleElementHidden?: (id: string, hidden: boolean) => void;
   onSetOverride: (key: string, patch: Record<string, unknown>) => void;
   onResetInherited: (key: string) => void;
   onToggleLock: (keyOrId: string) => void;
@@ -1453,7 +1568,7 @@ export function BuilderPropertiesPanel({
     <aside className="dark:border-border dark:bg-card flex h-full min-h-0 flex-col rounded-xl border border-[#E5E9F2] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
       <div className="flex items-center justify-between border-b border-[#E5E9F2] px-4 py-3">
         <h2 className="text-[15px] font-semibold text-[#17213D]">
-          {selectedItem ? 'Edit selected' : 'Form settings'}
+          {selectedItem ? 'Edit selected' : 'Page settings'}
         </h2>
         <button
           type="button"
@@ -1509,6 +1624,8 @@ export function BuilderPropertiesPanel({
           }
           onDelete={() => onRemoveOwn(selectedItem.element.id, 'element')}
           onDuplicate={onDuplicateSelected}
+          isLocked={!!draft.locks?.includes(selectedItem.element.id)}
+          onToggleLock={() => onToggleLock(selectedItem.element.id)}
           steps={draft.steps}
           onSetStepId={(stepId) =>
             onSetItemStepId?.(selectedItem.element.id, 'element', stepId)
@@ -1520,6 +1637,7 @@ export function BuilderPropertiesPanel({
           resolvedItems={resolvedItems}
           onSetOverride={onSetOverride}
           onSetElementOverride={onSetElementOverride}
+          onToggleElementHidden={onToggleElementHidden}
           onResetInherited={onResetInherited}
         />
       )}
