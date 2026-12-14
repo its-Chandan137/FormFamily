@@ -102,6 +102,11 @@ export interface FormRecord extends Form {
   versions: FormVersion[];
   /** Current editable draft content (unpublished changes). */
   draft: FormContent | null;
+  /** Pending publish propagation choice saved with draft (UI convenience). */
+  pendingPropagation?: {
+    propagateToDescendants: boolean;
+    selectedFormIds: string[];
+  } | null;
   /**
    * Pinned ancestor published versions for stable inheritance resolution.
    * Existing children keep their pins; new children get pins at creation time.
