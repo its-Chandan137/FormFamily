@@ -11,7 +11,7 @@ export const MAX_FAMILY_DEPTH = 5;
  */
 export const START_ANCHOR = '__start__' as const;
 
-export const PERSISTENCE_KEY = 'formfamily-demo-state-v1';
+export const PERSISTENCE_KEY = 'pagefamily-demo-state-v7';
 
 export const ROUTES = {
   home: '/',

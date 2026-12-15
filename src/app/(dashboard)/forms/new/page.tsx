@@ -28,7 +28,9 @@ import { createForm } from '@/store/slices/formsSlice';
 import { exceedsMaxDepth, getDepth } from '@/lib/forms';
 import { START_ANCHOR } from '@/lib/constants';
 import { ErrorState } from '@/components/shared/ScreenStates';
-import type { FormContent } from '@/types';
+import { ThemeAndMotionPicker } from '@/components/builder/ThemeAndMotionPicker';
+import { createLandingPageFromTemplate } from '@/data/mock/jsocTemplate';
+import type { AnimationStyle, FormContent } from '@/types';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
@@ -145,21 +147,24 @@ function hiringTemplate(name: string): FormContent {
 
 const startOptions = [
   {
-    id: 'blank' as const,
-    title: 'Blank form',
-    description: 'Start from scratch with an empty canvas.',
-    icon: FileText,
-  },
-  {
     id: 'template' as const,
-    title: 'Hiring template',
-    description: 'Pre-filled with common hiring fields and layout.',
+    title: 'Full Landing Page Template',
+    description:
+      'Complete 22-section landing page (JSOC reference) with hero, sticky nav, testimonials, stats, accordion & embedded form.',
     icon: Sparkles,
   },
   {
+    id: 'blank' as const,
+    title: 'Blank page',
+    description:
+      'Start from scratch and drag in only the sections and fields you need.',
+    icon: FileText,
+  },
+  {
     id: 'child' as const,
-    title: 'Inherit from a form',
-    description: 'Create a child that inherits from an existing parent.',
+    title: 'Inherit from a page',
+    description:
+      'Create a child page that inherits sections and fields from a parent.',
     icon: GitBranch,
   },
 ];
@@ -171,12 +176,19 @@ export default function NewFormPage() {
   const initialized = useAppSelector((s) => s.ui.initialized);
   const error = useAppSelector((s) => s.ui.error);
   const [path, setPath] = useState<'blank' | 'template' | 'child' | null>(
-    'blank',
+    'template',
   );
   const [parentId, setParentId] = useState<string>('');
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
+  const [themeColors, setThemeColors] = useState({
+    primaryColor: '#252b69',
+    secondaryColor: '#10165e',
+    accentColor: '#a52225',
+  });
+  const [animationStyle, setAnimationStyle] =
+    useState<AnimationStyle>('blur-reveal');
   const [creating, setCreating] = useState(false);
 
   const parentOptions = useMemo(() => {
@@ -202,11 +214,11 @@ export default function NewFormPage() {
   const disabledReason = !path
     ? 'Choose how to start'
     : !name.trim()
-      ? 'Enter a form name'
+      ? 'Enter a page name'
       : !slug.trim()
-        ? 'Enter a slug'
+        ? 'Enter a URL slug'
         : path === 'child' && !parentId
-          ? 'Select a parent form'
+          ? 'Select a parent page'
           : null;
 
   const onCreate = async () => {
@@ -214,10 +226,27 @@ export default function NewFormPage() {
     setCreating(true);
     try {
       let content: FormContent;
-      if (path === 'template') content = hiringTemplate(name);
-      else {
+      if (path === 'template') {
+        const tpl = createLandingPageFromTemplate({
+          pageName: name.trim(),
+          primaryColor: themeColors.primaryColor,
+          secondaryColor: themeColors.secondaryColor,
+          accentColor: themeColors.accentColor,
+        });
         content = {
-          settings: { title: name },
+          ...tpl,
+          settings: { ...tpl.settings, animationStyle },
+        };
+      } else {
+        content = {
+          settings: {
+            title: name.trim(),
+            pageMode: 'page',
+            primaryColor: themeColors.primaryColor,
+            secondaryColor: themeColors.secondaryColor,
+            accentColor: themeColors.accentColor,
+            animationStyle,
+          },
           ownFields: [],
           elements: [],
           overrides: {},
@@ -232,10 +261,10 @@ export default function NewFormPage() {
           content,
         }),
       ).unwrap();
-      toast.success('Form created');
-      router.push(`/forms/${created.id}/edit`);
+      toast.success('Page created');
+      router.push(`/pages/${created.id}/edit`);
     } catch {
-      toast.error('Failed to create form');
+      toast.error('Failed to create page');
     } finally {
       setCreating(false);
     }
@@ -245,8 +274,8 @@ export default function NewFormPage() {
     return (
       <div className="space-y-6" aria-busy="true">
         <PageHeader
-          title="Create form"
-          description="Start a new form from scratch, a template, or an existing parent."
+          title="Create page"
+          description="Start a new landing page from scratch, the reference template, or an existing parent."
         />
         <div className="grid gap-4 md:grid-cols-3">
           {Array.from({ length: 3 }).map((_, i) => (
@@ -262,11 +291,11 @@ export default function NewFormPage() {
     return (
       <div className="space-y-6">
         <PageHeader
-          title="Create form"
-          description="Start a new form from scratch, a template, or an existing parent."
+          title="Create page"
+          description="Start a new landing page from scratch, the reference template, or an existing parent."
         />
         <ErrorState
-          title="Could not load form creator"
+          title="Could not load page creator"
           message={error}
           onRetry={() => void dispatch(bootstrapApp())}
         />
@@ -277,9 +306,60 @@ export default function NewFormPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Create form"
-        description="Start a new form from scratch, a template, or an existing parent."
+        title="Create page"
+        description="Start a new landing page from the reference template, from scratch, or by inheriting from an existing page."
       />
+
+      <div className="border-border bg-surface rounded-xl border p-4 shadow-xs">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-semibold">
+            <Sparkles className="text-primary size-4" aria-hidden />
+            Step-by-step guide to building your page
+          </div>
+          <span className="text-muted-foreground text-xs">4 quick steps</span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            {
+              step: '1',
+              title: 'Pick starter & theme',
+              desc: 'Choose a template, slide the color bar for your brand palette, and pick an animation.',
+            },
+            {
+              step: '2',
+              title: 'Toggle & arrange sections',
+              desc: 'Drag sections with your cursor or click Exclude/Include to keep only what you need.',
+            },
+            {
+              step: '3',
+              title: 'Generate copy via Prompt Help',
+              desc: 'Open the Prompt Help tab in the builder to get an AI prompt tailored to your active sections.',
+            },
+            {
+              step: '4',
+              title: 'Preview & publish',
+              desc: 'Check desktop & mobile views, then publish to get your live /p/ link.',
+            },
+          ].map((item) => (
+            <div
+              key={item.step}
+              className="border-border/70 bg-surface-muted/40 rounded-lg border p-3"
+            >
+              <div className="mb-1 flex items-center gap-2">
+                <span className="bg-primary text-primary-foreground flex size-5 items-center justify-center rounded-full text-[11px] font-bold">
+                  {item.step}
+                </span>
+                <span className="text-foreground text-xs font-semibold">
+                  {item.title}
+                </span>
+              </div>
+              <p className="text-muted-foreground text-[11px] leading-relaxed">
+                {item.desc}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
 
       <section className="space-y-3">
         <h2 className="text-foreground text-sm font-medium">
@@ -340,14 +420,14 @@ export default function NewFormPage() {
                     2. Choose a parent
                   </CardTitle>
                   <CardDescription>
-                    Select the form this child will inherit from. Maximum depth
+                    Select the page this child will inherit from. Maximum depth
                     is 5 levels.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2">
                   {parentOptions.length === 0 ? (
                     <p className="text-muted-foreground text-sm">
-                      No forms available to inherit from yet.
+                      No pages available to inherit from yet.
                     </p>
                   ) : (
                     <div className="space-y-2">
@@ -406,28 +486,28 @@ export default function NewFormPage() {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">
-                  {path === 'child' ? '3. Form details' : '2. Form details'}
+                  {path === 'child' ? '3. Page details' : '2. Page details'}
                 </CardTitle>
                 <CardDescription>
-                  Name your form and choose its public slug.
+                  Name your page, pick a color theme, and choose its public URL.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="form-name">Name</Label>
+                  <Label htmlFor="form-name">Page name</Label>
                   <Input
                     id="form-name"
                     name="Name"
                     value={name}
                     onChange={(e) => onNameChange(e.target.value)}
-                    placeholder="e.g. Frontend Developer"
+                    placeholder="e.g. JSOC Priority Enrollment"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="form-slug">Slug</Label>
+                  <Label htmlFor="form-slug">Public URL slug</Label>
                   <div className="border-input bg-surface focus-within:ring-ring flex items-center gap-2 rounded-md border px-3 focus-within:ring-2">
                     <span className="text-muted-foreground shrink-0 text-sm">
-                      formfamily.app/f/
+                      /p/
                     </span>
                     <Input
                       id="form-slug"
@@ -437,17 +517,29 @@ export default function NewFormPage() {
                         setSlugTouched(true);
                         setSlug(slugify(e.target.value));
                       }}
-                      placeholder="frontend-developer"
+                      placeholder="jsoc-priority-enrollment"
                       className="h-9 border-0 px-0 shadow-none focus-visible:ring-0"
                     />
                   </div>
                   <p className="text-muted-foreground text-xs">
-                    Auto-generated from the name; you can edit it.
+                    Visitors will access this page at /p/{slug || 'your-slug'}.
                   </p>
                 </div>
+                {path !== 'child' ? (
+                  <div className="border-border border-t pt-4">
+                    <ThemeAndMotionPicker
+                      primaryColor={themeColors.primaryColor}
+                      secondaryColor={themeColors.secondaryColor}
+                      accentColor={themeColors.accentColor}
+                      animationStyle={animationStyle}
+                      onChangeColors={setThemeColors}
+                      onChangeAnimation={setAnimationStyle}
+                    />
+                  </div>
+                ) : null}
                 <div className="flex flex-wrap items-center gap-3 pt-2">
                   <Button onClick={onCreate} disabled={!canCreate}>
-                    {creating ? 'Creating…' : 'Create and open builder'}
+                    {creating ? 'Creating…' : 'Create and open page builder'}
                   </Button>
                   {disabledReason && !canCreate ? (
                     <span className="text-muted-foreground text-sm">
@@ -470,10 +562,10 @@ export default function NewFormPage() {
                   <span className="text-muted-foreground">Type</span>
                   <span className="text-foreground text-right font-medium">
                     {path === 'blank'
-                      ? 'Blank form'
+                      ? 'Blank page'
                       : path === 'template'
-                        ? 'Hiring template'
-                        : 'Child form'}
+                        ? 'Full Landing Page Template'
+                        : 'Child page'}
                   </span>
                 </div>
                 <div className="flex items-start justify-between gap-3">
@@ -498,8 +590,10 @@ export default function NewFormPage() {
                 ) : null}
                 {path === 'template' ? (
                   <div className="border-border bg-surface-muted/50 text-muted-foreground rounded-lg border p-3 text-xs">
-                    Includes logo, heading, about section, and common hiring
-                    fields (name, email, phone, resume, experience, and more).
+                    Includes all landing page sections (Header, Hero, Sticky
+                    Nav, Quick Facts, Testimonials, Pillars, Stats, Sponsors,
+                    Embedded Enrollment Form, Accordion, Donate Banner &
+                    Footer).
                   </div>
                 ) : null}
               </CardContent>

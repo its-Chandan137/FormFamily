@@ -31,7 +31,49 @@ export function insertAnchoredItems<T>(
   // Track how many items from this batch were appended after each anchor key.
   const placedAfterAnchorCount = new Map<string, number>();
 
-  for (const item of incoming) {
+  let pending = [...incoming];
+  let safety = pending.length + 2;
+
+  while (pending.length > 0 && safety-- > 0) {
+    const resultIds = new Set(result.map(getId));
+    const pendingIds = new Set(pending.map(getId));
+    const deferred: T[] = [];
+    let progressed = false;
+
+    for (const item of pending) {
+      const anchor = getInsertAfter(item);
+      // Defer if anchor is not yet in result AND is waiting in pending
+      if (
+        anchor &&
+        anchor !== START_ANCHOR &&
+        !resultIds.has(anchor) &&
+        pendingIds.has(anchor)
+      ) {
+        deferred.push(item);
+        continue;
+      }
+      const insertIndex = resolveInsertIndex(
+        result,
+        getId,
+        anchor,
+        placedAfterAnchorCount,
+      );
+      result.splice(insertIndex, 0, item);
+      resultIds.add(getId(item));
+      const anchorKey = anchorKeyForCount(anchor, result, getId, insertIndex);
+      placedAfterAnchorCount.set(
+        anchorKey,
+        (placedAfterAnchorCount.get(anchorKey) ?? 0) + 1,
+      );
+      progressed = true;
+    }
+
+    pending = deferred;
+    if (!progressed) break;
+  }
+
+  // Fallback for any cyclic items remaining
+  for (const item of pending) {
     const anchor = getInsertAfter(item);
     const insertIndex = resolveInsertIndex(
       result,
@@ -40,11 +82,6 @@ export function insertAnchoredItems<T>(
       placedAfterAnchorCount,
     );
     result.splice(insertIndex, 0, item);
-    const anchorKey = anchorKeyForCount(anchor, result, getId, insertIndex);
-    placedAfterAnchorCount.set(
-      anchorKey,
-      (placedAfterAnchorCount.get(anchorKey) ?? 0) + 1,
-    );
   }
 
   return result;

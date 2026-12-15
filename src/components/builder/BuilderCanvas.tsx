@@ -5,20 +5,39 @@ import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
+  ArrowDown,
+  ArrowUp,
+  Check,
   ChevronDown,
   Copy,
+  Eye,
+  EyeOff,
   GripVertical,
   Lock,
   Maximize2,
   Minimize2,
+  Monitor,
   Plus,
   Redo2,
+  Smartphone,
   Sparkles,
   Trash2,
   Undo2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import {
+  getElementDisplayLabel,
+  isPageSectionType,
+  SECTION_REGISTRY,
+} from '@/lib/builder/sections';
+import { PageSectionRenderer } from '@/components/renderer/PageSectionRenderer';
+import {
+  buildAiCopyPrompt,
+  extractActivePageSections,
+} from '@/lib/builder/promptHelp';
+import { ThemeAndMotionPicker } from '@/components/builder/ThemeAndMotionPicker';
+import { FieldTypeIcon } from '@/components/shared/FieldTypeIcon';
 import type {
   FormContent,
   FormRecord,
@@ -43,18 +62,33 @@ function DropSlot({
   const { setNodeRef, isOver } = useDroppable({ id, data: { type: 'slot' } });
   const show = active && (isOver || overId === id);
   return (
-    <div ref={setNodeRef} className="relative -my-1.5 h-6" aria-hidden>
+    <div
+      ref={setNodeRef}
+      className={cn(
+        'relative transition-all',
+        active ? 'my-0.5 h-4' : '-my-0.5 h-1',
+      )}
+      aria-hidden
+    >
       <div
         className={cn(
           'absolute inset-x-2 top-1/2 h-0.5 -translate-y-1/2 rounded-full transition-all',
-          show ? 'bg-[#5945F5] opacity-100' : 'opacity-0',
+          show ? 'bg-[#2563EB] opacity-100' : 'opacity-0',
         )}
       />
     </div>
   );
 }
 
-function FieldPreview({ item }: { item: ResolvedItem }) {
+function FieldPreview({
+  item,
+  settings,
+  previewMode,
+}: {
+  item: ResolvedItem;
+  settings: FormContent['settings'];
+  previewMode: 'desktop' | 'mobile';
+}) {
   if (item.kind === 'element') {
     const el = item.element;
     if (el.type === 'heading') {
@@ -87,6 +121,17 @@ function FieldPreview({ item }: { item: ResolvedItem }) {
       ) : (
         <div className="flex h-12 w-32 items-center justify-center rounded-md border border-dashed border-[#D5DBE7] text-xs text-[#75809A]">
           Logo
+        </div>
+      );
+    }
+    if (isPageSectionType(el.type)) {
+      return (
+        <div className="pointer-events-none overflow-hidden rounded-md select-none">
+          <PageSectionRenderer
+            element={el.hidden ? { ...el, hidden: false } : el}
+            settings={{ ...settings, animationStyle: 'none' }}
+            previewMode={previewMode}
+          />
         </div>
       );
     }
@@ -225,6 +270,10 @@ function SortableCanvasItem({
   onSelect,
   onRemoveOwn,
   onDuplicateSelected,
+  onToggleElementHidden,
+  onMoveItem,
+  settings,
+  previewMode,
 }: {
   item: ResolvedItem;
   formId: string;
@@ -232,10 +281,17 @@ function SortableCanvasItem({
   onSelect: (id: string) => void;
   onRemoveOwn: (id: string, kind: 'field' | 'element') => void;
   onDuplicateSelected: () => void;
+  onToggleElementHidden?: (id: string, hidden: boolean) => void;
+  onMoveItem?: (id: string, direction: 'up' | 'down') => void;
+  settings: FormContent['settings'];
+  previewMode: 'desktop' | 'mobile';
 }) {
   const id = getItemId(item);
   const isOwn = isOwnCanvasItem(item, formId);
-  const isLocked = item.kind === 'field' && item.field.locked;
+  const isLocked =
+    (item.kind === 'field' && item.field.locked) ||
+    (item.kind === 'element' && !!item.locked);
+  const isExcluded = item.kind === 'element' && !!item.element.hidden;
   const disabled = isLocked;
   const {
     attributes,
@@ -253,22 +309,39 @@ function SortableCanvasItem({
   if (isSection) return null;
 
   const label =
-    item.kind === 'field' ? item.field.label : resolvedItemLabel(item);
+    item.kind === 'field'
+      ? item.field.label
+      : getElementDisplayLabel(
+          item.element.type,
+          item.element.props,
+          item.element.sectionLabel,
+        ) || resolvedItemLabel(item);
   const required = item.kind === 'field' && item.field.required;
   const showLabel = !(
     item.kind === 'field' &&
     (item.field.type === 'checkbox' || item.field.type === 'toggle')
   );
+  const isPageSection =
+    item.kind === 'element' && isPageSectionType(item.element.type);
 
   return (
     <div
       ref={setNodeRef}
       style={style}
+      {...(!disabled ? attributes : {})}
+      {...(!disabled ? listeners : {})}
       className={cn(
-        'group dark:bg-card relative rounded-xl border bg-white px-4 py-4 transition-all',
+        'group dark:bg-card relative bg-white transition-all',
+        isPageSection ? 'rounded-md' : 'rounded-lg border px-4 py-3.5',
+        !disabled && 'cursor-grab active:cursor-grabbing',
         selected
-          ? 'border-[#5945F5] bg-[#FBFAFF] ring-2 ring-[#5945F5]/15 dark:bg-[#5945F5]/5'
-          : 'border-[#E8ECF4] hover:border-[#C7CDFB] hover:shadow-sm',
+          ? isPageSection
+            ? 'z-10 shadow-md ring-2 ring-[#2563EB]'
+            : 'border-[#2563EB] bg-[#EFF6FF]/40 ring-2 ring-[#2563EB]/20'
+          : isPageSection
+            ? 'hover:z-10 hover:ring-1 hover:ring-[#60A5FA]'
+            : 'border-[#E2E8F0] hover:border-[#93C5FD] hover:shadow-xs',
+        isExcluded && 'ring-dashed opacity-50 ring-1 ring-slate-400',
         isDragging && 'opacity-40',
       )}
       onClick={(e) => {
@@ -286,68 +359,163 @@ function SortableCanvasItem({
       aria-label={`Select ${label}`}
       data-canvas-item-id={id}
     >
-      {!disabled ? (
-        <button
-          type="button"
-          className="absolute top-1/2 -left-3 -translate-y-1/2 rounded-lg border bg-white p-1.5 text-[#75809A] opacity-0 shadow-sm transition-opacity group-focus-within:opacity-100 group-hover:opacity-100"
-          {...listeners}
-          {...attributes}
-          aria-label={`Drag ${label}`}
-          onClick={(e) => e.stopPropagation()}
+      {isPageSection ? (
+        <div
+          className={cn(
+            'pointer-events-none absolute top-2 left-2 z-20 flex flex-wrap items-center gap-1.5 transition-opacity',
+            selected || isExcluded || isLocked
+              ? 'opacity-100'
+              : 'opacity-0 group-hover:opacity-100',
+          )}
         >
-          <GripVertical className="size-4" />
-        </button>
-      ) : null}
-
-      {selected && isOwn ? (
-        <div className="dark:bg-card absolute -top-3 right-3 flex items-center gap-1 rounded-lg border border-[#E5E9F2] bg-white p-1 shadow-sm">
-          <button
-            type="button"
-            className="rounded-md p-1.5 text-[#75809A] hover:bg-slate-100 hover:text-[#17213D]"
-            aria-label="Duplicate field"
-            onClick={(e) => {
-              e.stopPropagation();
-              onDuplicateSelected();
-            }}
-          >
-            <Copy className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            className="rounded-md p-1.5 text-[#75809A] hover:bg-red-50 hover:text-red-600"
-            aria-label="Delete field"
-            onClick={(e) => {
-              e.stopPropagation();
-              onRemoveOwn(id, item.kind);
-            }}
-          >
-            <Trash2 className="size-3.5" />
-          </button>
-        </div>
-      ) : null}
-
-      {showLabel ? (
-        <div className="mb-2 flex flex-wrap items-center gap-1.5">
-          <span className="dark:text-foreground text-sm font-semibold text-[#17213D]">
+          <span className="inline-flex items-center gap-1 rounded-md bg-[#0F172A]/85 px-2 py-0.5 text-[11px] font-medium text-white shadow-xs backdrop-blur-xs">
+            {!disabled ? (
+              <GripVertical className="size-3 text-white/70" aria-hidden />
+            ) : null}
             {label}
           </span>
-          {required ? <span className="text-red-500">*</span> : null}
           {!isOwn ? (
-            <span className="inline-flex items-center rounded-full bg-[#EEF0FF] px-2 py-0.5 text-[11px] font-medium text-[#5945F5]">
-              From parent form
+            <span className="rounded-md bg-[#2563EB]/90 px-1.5 py-0.5 text-[10px] font-medium text-white">
+              Parent
             </span>
           ) : null}
           {isLocked ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
-              <Lock className="size-3" /> Locked
+            <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/90 px-1.5 py-0.5 text-[10px] font-medium text-white">
+              <Lock className="size-2.5" /> Locked
+            </span>
+          ) : null}
+          {isExcluded ? (
+            <span className="inline-flex items-center gap-1 rounded-md bg-slate-700/90 px-1.5 py-0.5 text-[10px] font-medium text-white">
+              <EyeOff className="size-2.5" /> Excluded
             </span>
           ) : null}
         </div>
-      ) : (
+      ) : null}
+
+      <div
+        className={cn(
+          'dark:bg-card absolute -top-3 right-3 z-20 flex items-center gap-0.5 rounded-lg border border-[#E2E8F0] bg-white p-1 shadow-sm transition-opacity',
+          selected
+            ? 'opacity-100'
+            : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100',
+        )}
+      >
+        {!disabled && onMoveItem ? (
+          <>
+            <button
+              type="button"
+              className="rounded-md p-1 text-[#64748B] hover:bg-slate-100 hover:text-[#0F172A]"
+              aria-label="Move up"
+              title="Move up"
+              onClick={(e) => {
+                e.stopPropagation();
+                onMoveItem(id, 'up');
+              }}
+            >
+              <ArrowUp className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              className="rounded-md p-1 text-[#64748B] hover:bg-slate-100 hover:text-[#0F172A]"
+              aria-label="Move down"
+              title="Move down"
+              onClick={(e) => {
+                e.stopPropagation();
+                onMoveItem(id, 'down');
+              }}
+            >
+              <ArrowDown className="size-3.5" />
+            </button>
+          </>
+        ) : null}
+        {item.kind === 'element' && !isLocked && onToggleElementHidden ? (
+          <button
+            type="button"
+            className={cn(
+              'rounded-md p-1 transition-colors',
+              isExcluded
+                ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                : 'text-[#64748B] hover:bg-slate-100 hover:text-[#0F172A]',
+            )}
+            aria-label={isExcluded ? 'Include section' : 'Exclude section'}
+            title={isExcluded ? 'Include on page' : 'Exclude from page'}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleElementHidden(id, !isExcluded);
+            }}
+          >
+            {isExcluded ? (
+              <Eye className="size-3.5" />
+            ) : (
+              <EyeOff className="size-3.5" />
+            )}
+          </button>
+        ) : null}
+        {!disabled && isOwn ? (
+          <>
+            <button
+              type="button"
+              className="rounded-md p-1 text-[#64748B] hover:bg-slate-100 hover:text-[#0F172A]"
+              aria-label="Duplicate"
+              title="Duplicate"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDuplicateSelected();
+              }}
+            >
+              <Copy className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              className="rounded-md p-1 text-[#64748B] hover:bg-red-50 hover:text-red-600"
+              aria-label="Delete"
+              title="Delete"
+              onClick={(e) => {
+                e.stopPropagation();
+                onRemoveOwn(id, item.kind);
+              }}
+            >
+              <Trash2 className="size-3.5" />
+            </button>
+          </>
+        ) : null}
+      </div>
+
+      {!isPageSection && showLabel ? (
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {!disabled ? (
+              <GripVertical
+                className="size-4 shrink-0 text-[#94A3B8] group-hover:text-[#2563EB]"
+                aria-hidden
+              />
+            ) : null}
+            <span className="dark:text-foreground text-sm font-semibold text-[#0F172A]">
+              {label}
+            </span>
+            {required ? <span className="text-red-500">*</span> : null}
+            {!isOwn ? (
+              <span className="inline-flex items-center rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-medium text-[#2563EB]">
+                From parent
+              </span>
+            ) : null}
+            {isLocked ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+                <Lock className="size-3" /> Locked
+              </span>
+            ) : null}
+            {isExcluded ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                <EyeOff className="size-3" /> Excluded
+              </span>
+            ) : null}
+          </div>
+        </div>
+      ) : !isPageSection ? (
         <div className="mb-1 flex items-center gap-2">
           {!isOwn ? (
-            <span className="inline-flex items-center rounded-full bg-[#EEF0FF] px-2 py-0.5 text-[11px] font-medium text-[#5945F5]">
-              From parent form
+            <span className="inline-flex items-center rounded-full bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-medium text-[#2563EB]">
+              From parent
             </span>
           ) : null}
           {isLocked ? (
@@ -356,10 +524,10 @@ function SortableCanvasItem({
             </span>
           ) : null}
         </div>
-      )}
-      <FieldPreview item={item} />
+      ) : null}
+      <FieldPreview item={item} settings={settings} previewMode={previewMode} />
       {item.kind === 'field' && item.field.helpText ? (
-        <p className="mt-2 text-xs text-[#75809A]">{item.field.helpText}</p>
+        <p className="mt-2 text-xs text-[#64748B]">{item.field.helpText}</p>
       ) : null}
     </div>
   );
@@ -523,6 +691,8 @@ export function BuilderCanvas({
   onSelect,
   onRemoveOwn,
   onDuplicateSelected,
+  onToggleElementHidden,
+  onMoveItem,
   dragActive,
   overId,
   canvasTab,
@@ -535,8 +705,8 @@ export function BuilderCanvas({
   canRedo,
   onUndo,
   onRedo,
-  previewMode: _previewMode,
-  onPreviewModeChange: _onPreviewModeChange,
+  previewMode,
+  onPreviewModeChange,
   onUpdateSettings,
   previewResolved: _previewResolved,
   onAddSection,
@@ -549,10 +719,14 @@ export function BuilderCanvas({
   onSelect: (id: string | null) => void;
   onRemoveOwn: (id: string, kind: 'field' | 'element') => void;
   onDuplicateSelected: () => void;
+  onToggleElementHidden?: (id: string, hidden: boolean) => void;
+  onMoveItem?: (id: string, direction: 'up' | 'down') => void;
   dragActive: boolean;
   overId: string | null;
-  canvasTab: 'build' | 'settings' | 'integrations';
-  onCanvasTabChange: (tab: 'build' | 'settings' | 'integrations') => void;
+  canvasTab: 'build' | 'settings' | 'integrations' | 'prompt-help';
+  onCanvasTabChange: (
+    tab: 'build' | 'settings' | 'integrations' | 'prompt-help',
+  ) => void;
   zoom: number;
   onZoomChange: (z: number) => void;
   isFullscreen: boolean;
@@ -573,6 +747,8 @@ export function BuilderCanvas({
   const [collapsedSections, setCollapsedSections] = useState<
     Record<string, boolean>
   >({});
+  const [companyNotes, setCompanyNotes] = useState('');
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
   const itemIds = useMemo(() => {
     const seen = new Set<string>();
     const ids: string[] = [];
@@ -585,6 +761,13 @@ export function BuilderCanvas({
     return ids;
   }, [items]);
   const blocks = useMemo(() => buildBlocks(items), [items]);
+  const hasPageSections = useMemo(
+    () =>
+      items.some(
+        (i) => i.kind === 'element' && isPageSectionType(i.element.type),
+      ),
+    [items],
+  );
 
   const renderFieldList = (
     blockItems: ResolvedItem[],
@@ -615,6 +798,10 @@ export function BuilderCanvas({
               onSelect={onSelect}
               onRemoveOwn={onRemoveOwn}
               onDuplicateSelected={onDuplicateSelected}
+              onToggleElementHidden={onToggleElementHidden}
+              onMoveItem={onMoveItem}
+              settings={draft.settings}
+              previewMode={previewMode}
             />
           </React.Fragment>
         );
@@ -641,33 +828,63 @@ export function BuilderCanvas({
   }, [blocks]);
 
   return (
-    <section className="dark:border-border dark:bg-card flex h-full min-h-0 flex-col rounded-xl border border-[#E5E9F2] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
-      <div className="dark:border-border flex h-12 items-center justify-between border-b border-[#E5E9F2] px-4">
-        <div className="flex items-center gap-5">
+    <section className="dark:border-border dark:bg-card flex h-full min-h-0 flex-col rounded-xl border border-[#E2E8F0] bg-white shadow-xs">
+      <div className="dark:border-border flex h-12 items-center justify-between gap-3 border-b border-[#E2E8F0] px-4">
+        <div className="flex min-w-0 items-center gap-4">
           {(['build', 'settings', 'integrations'] as const).map((tab) => (
             <button
               key={tab}
               type="button"
               onClick={() => onCanvasTabChange(tab)}
               className={cn(
-                'relative h-12 text-sm font-medium capitalize transition-colors',
+                'relative flex h-12 shrink-0 items-center gap-1.5 text-sm font-medium whitespace-nowrap transition-colors',
                 canvasTab === tab
-                  ? 'text-[#5945F5]'
-                  : 'text-[#75809A] hover:text-[#17213D]',
+                  ? 'text-[#2563EB]'
+                  : 'text-[#64748B] hover:text-[#0F172A]',
               )}
             >
               {tab === 'build'
                 ? 'Build'
                 : tab === 'settings'
-                  ? 'Form settings'
+                  ? 'Page settings'
                   : 'Integrations'}
               {canvasTab === tab ? (
-                <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-[#5945F5]" />
+                <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-[#2563EB]" />
               ) : null}
             </button>
           ))}
         </div>
         <div className="flex items-center gap-1">
+          <div className="mr-1 flex items-center rounded-md border border-[#E2E8F0] bg-[#F8FAFC] p-0.5">
+            <button
+              type="button"
+              onClick={() => onPreviewModeChange('desktop')}
+              aria-label="Desktop canvas"
+              title="Desktop view"
+              className={cn(
+                'rounded px-2 py-1 transition-colors',
+                previewMode === 'desktop'
+                  ? 'bg-white text-[#2563EB] shadow-xs'
+                  : 'text-[#64748B] hover:text-[#0F172A]',
+              )}
+            >
+              <Monitor className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onPreviewModeChange('mobile')}
+              aria-label="Mobile canvas"
+              title="Mobile view"
+              className={cn(
+                'rounded px-2 py-1 transition-colors',
+                previewMode === 'mobile'
+                  ? 'bg-white text-[#2563EB] shadow-xs'
+                  : 'text-[#64748B] hover:text-[#0F172A]',
+              )}
+            >
+              <Smartphone className="size-3.5" />
+            </button>
+          </div>
           <Button
             type="button"
             variant="ghost"
@@ -688,7 +905,7 @@ export function BuilderCanvas({
           >
             <Redo2 className="size-4" />
           </Button>
-          <div className="mx-1 h-5 w-px bg-[#E5E9F2]" />
+          <div className="mx-1 h-5 w-px bg-[#E2E8F0]" />
           <select
             value={zoom}
             onChange={(e) => onZoomChange(Number(e.target.value))}
@@ -718,25 +935,33 @@ export function BuilderCanvas({
       </div>
 
       <div
-        className="dark:bg-background/40 min-h-0 flex-1 overflow-y-auto bg-[#F7F8FC] p-4"
+        className="dark:bg-background/40 min-h-0 flex-1 overflow-y-auto bg-[#F1F5F9] p-4 md:p-6"
         onClick={() => onSelect(null)}
       >
         <div
           style={{ zoom: zoom / 100 }}
-          className="mx-auto max-w-4xl space-y-4"
+          className={cn(
+            'mx-auto space-y-4 transition-all',
+            previewMode === 'mobile'
+              ? 'max-w-[390px]'
+              : hasPageSections
+                ? 'max-w-5xl'
+                : 'max-w-3xl',
+          )}
           onClick={(e) => e.stopPropagation()}
         >
           {canvasTab === 'settings' ? (
             <div className="dark:border-border dark:bg-card rounded-2xl border border-[#E5E9F2] bg-white p-6 shadow-sm">
               <h3 className="text-base font-semibold text-[#17213D]">
-                Form settings
+                Page settings
               </h3>
               <p className="mt-1 text-sm text-[#75809A]">
-                Change how your form looks and what people see after submitting.
+                Configure page title, theme colors, and form submission
+                behavior.
               </p>
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
                 <label className="space-y-1.5 text-sm">
-                  <span className="font-medium text-[#17213D]">Form title</span>
+                  <span className="font-medium text-[#17213D]">Page title</span>
                   <input
                     className="h-11 w-full rounded-xl border border-[#E5E9F2] px-3"
                     value={draft.settings.title ?? ''}
@@ -778,9 +1003,28 @@ export function BuilderCanvas({
                         'settings.about',
                       )
                     }
-                    placeholder="Tell people what this form is for..."
+                    placeholder="Tell people what this page is for..."
                   />
                 </label>
+                <div className="border-t border-[#E5E9F2] pt-4 sm:col-span-2">
+                  <h4 className="mb-3 text-sm font-semibold text-[#17213D]">
+                    Theme &amp; Entrance Animations
+                  </h4>
+                  <ThemeAndMotionPicker
+                    primaryColor={draft.settings.primaryColor || '#252b69'}
+                    secondaryColor={draft.settings.secondaryColor || '#10165e'}
+                    accentColor={draft.settings.accentColor || '#a52225'}
+                    animationStyle={
+                      draft.settings.animationStyle ?? 'blur-reveal'
+                    }
+                    onChangeColors={(colors) =>
+                      onUpdateSettings(colors, 'settings.theme')
+                    }
+                    onChangeAnimation={(animationStyle) =>
+                      onUpdateSettings({ animationStyle })
+                    }
+                  />
+                </div>
               </div>
             </div>
           ) : canvasTab === 'integrations' ? (
@@ -789,9 +1033,108 @@ export function BuilderCanvas({
                 Integrations
               </h3>
               <p className="mt-2 text-sm text-[#75809A]">
-                Connect this form to your tools from the Integrations page.
+                Connect this page to your CRM &amp; tools from the Integrations
+                page.
               </p>
             </div>
+          ) : canvasTab === 'prompt-help' ? (
+            (() => {
+              const activeSections = extractActivePageSections(items);
+              const promptText = buildAiCopyPrompt({
+                pageName: _form.name || draft.settings.title || 'Landing Page',
+                items,
+                companyNotes,
+              });
+              return (
+                <div className="dark:border-border dark:bg-card space-y-5 rounded-2xl border border-[#E5E9F2] bg-white p-6 shadow-sm">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="flex size-8 items-center justify-center rounded-lg bg-[#F1EEFF] text-[#5945F5]">
+                          <Sparkles className="size-4" />
+                        </span>
+                        <h3 className="text-base font-semibold text-[#17213D]">
+                          Prompt Help — AI Copy Generator
+                        </h3>
+                      </div>
+                      <p className="mt-1 text-sm text-[#75809A]">
+                        Copy this prompt into ChatGPT, Claude, or Gemini with
+                        your company details. It lists every active section on
+                        your page and its exact fields so the AI gives you
+                        ready-to-paste copy.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      onClick={async () => {
+                        await navigator.clipboard.writeText(promptText);
+                        setCopiedPrompt(true);
+                        setTimeout(() => setCopiedPrompt(false), 2000);
+                      }}
+                      className="shrink-0 gap-1.5"
+                    >
+                      {copiedPrompt ? (
+                        <>
+                          <Check className="size-4" /> Copied!
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="size-4" /> Copy AI Prompt
+                        </>
+                      )}
+                    </Button>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-[#17213D]">
+                      Your company / offer details (optional — included in
+                      prompt)
+                    </label>
+                    <textarea
+                      className="min-h-20 w-full rounded-xl border border-[#E5E9F2] px-3 py-2 text-sm"
+                      value={companyNotes}
+                      onChange={(e) => setCompanyNotes(e.target.value)}
+                      placeholder="e.g. We are Northwind Academy helping high schoolers with college admissions & test prep. Free for military families..."
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs font-medium text-[#17213D]">
+                      <span>
+                        Active sections detected ({activeSections.length})
+                      </span>
+                      <span className="text-[#75809A]">
+                        Excluded sections are automatically omitted
+                      </span>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {activeSections.map((sec, idx) => (
+                        <div
+                          key={sec.id}
+                          className="rounded-xl border border-[#E5E9F2] bg-[#FBFCFE] p-3 text-xs"
+                        >
+                          <div className="font-semibold text-[#17213D]">
+                            {idx + 1}. {sec.label}
+                          </div>
+                          <div className="mt-1 text-[11px] text-[#75809A]">
+                            Fields: {sec.fields.join(', ')}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-[#17213D]">
+                      Ready-to-paste prompt
+                    </label>
+                    <pre className="max-h-72 overflow-y-auto rounded-xl border border-[#E5E9F2] bg-[#F8FAFC] p-3 font-mono text-xs whitespace-pre-wrap text-[#17213D]">
+                      {promptText}
+                    </pre>
+                  </div>
+                </div>
+              );
+            })()
           ) : (
             <SortableContext items={itemIds}>
               {items.length === 0 ? (
@@ -807,11 +1150,11 @@ export function BuilderCanvas({
                     <Sparkles className="size-7" />
                   </div>
                   <p className="mt-4 text-lg font-semibold text-[#17213D]">
-                    Start building your form
+                    Start building your page
                   </p>
                   <p className="mt-1 text-sm text-[#75809A]">
-                    Drop fields or elements here, or click items from the left
-                    panel.
+                    Drop page sections or form fields here, or click items from
+                    the left panel.
                   </p>
                   <div className="mt-5 flex justify-center">
                     <DropSlot
@@ -822,75 +1165,76 @@ export function BuilderCanvas({
                   </div>
                   <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-[#75809A]">
                     <span className="rounded-full bg-slate-100 px-3 py-1">
-                      Add a name
+                      Add Brand Header
                     </span>
                     <span className="rounded-full bg-slate-100 px-3 py-1">
-                      Add an email
+                      Add Hero Banner
                     </span>
                     <span className="rounded-full bg-slate-100 px-3 py-1">
-                      Add a question
+                      Add Embedded Form
                     </span>
                   </div>
                 </div>
               ) : null}
 
-              {blocks.map((block, blockIdx) => {
-                const section = block.section;
-                const sectionId = section
-                  ? getItemId(section)
-                  : `__default_${blockIdx}`;
-                const collapsed = section
-                  ? !!collapsedSections[sectionId]
-                  : false;
-                const sectionIndex = blocks.filter(
-                  (b, i) => b.section && i <= blockIdx,
-                ).length;
-                const blockOffset = blockOffsets[blockIdx];
+              {items.length > 0 &&
+                blocks.map((block, blockIdx) => {
+                  const section = block.section;
+                  const sectionId = section
+                    ? getItemId(section)
+                    : `__default_${blockIdx}`;
+                  const collapsed = section
+                    ? !!collapsedSections[sectionId]
+                    : false;
+                  const sectionIndex = blocks.filter(
+                    (b, i) => b.section && i <= blockIdx,
+                  ).length;
+                  const blockOffset = blockOffsets[blockIdx];
 
-                return (
-                  <div
-                    key={sectionId}
-                    className="dark:border-border dark:bg-card rounded-2xl border border-[#E5E9F2] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)]"
-                  >
-                    {section ? (
-                      <>
-                        <DropSlot
-                          id={`slot:${Math.max(0, blockOffset - 1)}`}
-                          active={dragActive}
-                          overId={overId}
-                        />
-                        <SortableSectionHeader
-                          section={
-                            section as ResolvedItem & { kind: 'element' }
-                          }
-                          sectionIndex={sectionIndex}
-                          selected={selectedId === getItemId(section)}
-                          collapsed={collapsed}
-                          onSelect={(id) => onSelect(id)}
-                          onToggle={() =>
-                            setCollapsedSections((s) => ({
-                              ...s,
-                              [sectionId]: !s[sectionId],
-                            }))
-                          }
-                          onRemoveOwn={onRemoveOwn}
-                          onDuplicateSelected={onDuplicateSelected}
-                          formId={formId}
-                        />
-                      </>
-                    ) : null}
-                    {!collapsed ? (
-                      <div className="p-4 md:p-5">
-                        {renderFieldList(
-                          block.items,
-                          blockOffset,
-                          blockIdx === blocks.length - 1,
-                        )}
-                      </div>
-                    ) : null}
-                  </div>
-                );
-              })}
+                  return (
+                    <div
+                      key={sectionId}
+                      className="dark:border-border dark:bg-card rounded-2xl border border-[#E5E9F2] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)]"
+                    >
+                      {section ? (
+                        <>
+                          <DropSlot
+                            id={`slot:${Math.max(0, blockOffset - 1)}`}
+                            active={dragActive}
+                            overId={overId}
+                          />
+                          <SortableSectionHeader
+                            section={
+                              section as ResolvedItem & { kind: 'element' }
+                            }
+                            sectionIndex={sectionIndex}
+                            selected={selectedId === getItemId(section)}
+                            collapsed={collapsed}
+                            onSelect={(id) => onSelect(id)}
+                            onToggle={() =>
+                              setCollapsedSections((s) => ({
+                                ...s,
+                                [sectionId]: !s[sectionId],
+                              }))
+                            }
+                            onRemoveOwn={onRemoveOwn}
+                            onDuplicateSelected={onDuplicateSelected}
+                            formId={formId}
+                          />
+                        </>
+                      ) : null}
+                      {!collapsed ? (
+                        <div className="p-4 md:p-5">
+                          {renderFieldList(
+                            block.items,
+                            blockOffset,
+                            blockIdx === blocks.length - 1,
+                          )}
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
 
               <button
                 type="button"

@@ -214,6 +214,68 @@
   }
 }
 
+@keyframes ffFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 64px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ffBlurReveal {
+  from {
+    opacity: 0;
+    filter: blur(22px) brightness(1.12);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0) brightness(1);
+  }
+}
+
+@keyframes ffLuxuryScale {
+  from {
+    opacity: 0;
+    transform: perspective(1200px) scale(0.84) rotateX(6deg);
+    transform-origin: center top;
+  }
+  to {
+    opacity: 1;
+    transform: perspective(1200px) scale(1) rotateX(0deg);
+    transform-origin: center top;
+  }
+}
+
+@keyframes ffSlideStagger {
+  from {
+    opacity: 0;
+    transform: translate3d(-72px, 0, 0) skewX(2deg);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) skewX(0deg);
+  }
+}
+
+.ff-anim-fade-up {
+  animation: ffFadeUp 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ff-anim-blur-reveal {
+  animation: ffBlurReveal 1.1s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ff-anim-luxury-scale {
+  animation: ffLuxuryScale 0.95s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ff-anim-slide-stagger {
+  animation: ffSlideStagger 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

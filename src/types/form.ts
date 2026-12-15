@@ -5,15 +5,35 @@
   VisibilityCondition,
 } from './field';
 
+export type PageSectionType =
+  | 'page_header'
+  | 'hero_banner'
+  | 'sticky_nav'
+  | 'banner_cta'
+  | 'split_feature'
+  | 'testimonial'
+  | 'icon_pillars'
+  | 'stats_grid'
+  | 'logo_strip'
+  | 'content_columns'
+  | 'accordion'
+  | 'form_section'
+  | 'trust_donate'
+  | 'site_footer';
+
 export type ElementType =
-  'logo' | 'heading' | 'richtext' | 'divider' | 'section';
+  'logo' | 'heading' | 'richtext' | 'divider' | 'section' | PageSectionType;
 
 export interface LayoutElement {
   id: string;
   type: ElementType;
   props: Record<string, unknown>;
-  /** `null` = end of form, `START_ANCHOR` ('__start__') = top */
+  /** `null` = end of form/page, `START_ANCHOR` ('__start__') = top */
   insertAfter: string | null;
+  /** When true, this section/element is excluded from the rendered page. */
+  hidden?: boolean;
+  /** Optional human-friendly label shown in the page outline & builder. */
+  sectionLabel?: string;
   visibilityCondition?: VisibilityCondition;
   /** Optional step id when form uses multi-step layout. */
   stepId?: string;
@@ -24,6 +44,9 @@ export interface FormStep {
   title: string;
   description?: string;
 }
+
+export type AnimationStyle =
+  'none' | 'fade-up' | 'blur-reveal' | 'luxury-scale' | 'slide-stagger';
 
 export interface FormSettings {
   logoUrl?: string;
@@ -38,6 +61,14 @@ export interface FormSettings {
   mobileLayoutColumns?: 1 | 2;
   /** Per-form width only; not inherited by children. */
   formWidth?: 'narrow' | 'medium' | 'wide' | 'full';
+  /** Page theme & branding settings. */
+  primaryColor?: string;
+  secondaryColor?: string;
+  accentColor?: string;
+  fontFamily?: 'inter' | 'exo' | 'system';
+  pageMode?: 'page' | 'form';
+  /** Entrance animation preset for rendered page sections. */
+  animationStyle?: AnimationStyle;
 }
 
 export interface FormContent {
@@ -52,8 +83,11 @@ export interface FormContent {
    * resolution for this form level. Absent = keep inherited position.
    */
   positionOverrides?: Record<string, string | null>;
-  /** Child prop overrides for inherited layout elements, keyed by element id. */
-  elementOverrides?: Record<string, { props?: Record<string, unknown> }>;
+  /** Child prop & visibility overrides for inherited layout elements, keyed by element id. */
+  elementOverrides?: Record<
+    string,
+    { props?: Record<string, unknown>; hidden?: boolean; sectionLabel?: string }
+  >;
   /** Optional multi-step configuration. If absent, form is single-step. */
   steps?: FormStep[];
 }
@@ -67,6 +101,8 @@ export type ResolvedItem =
       element: LayoutElement;
       origin: 'inherited' | 'own';
       sourceFormId: string;
+      locked?: boolean;
+      lockedByFormId?: string;
     };
 
 export interface ResolvedForm {

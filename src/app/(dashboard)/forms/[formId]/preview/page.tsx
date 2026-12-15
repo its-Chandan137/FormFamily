@@ -1,39 +1,29 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, Eye, Monitor, Smartphone } from 'lucide-react';
+import { ArrowLeft, Eye, ListOrdered, Monitor, Smartphone } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { FormRenderer } from '@/components/renderer/FormRenderer';
+import {
+  PreviewSectionOrderPanel,
+  type PreviewSectionSummary,
+} from '@/components/preview/PreviewSectionOrderPanel';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { bootstrapApp } from '@/store/bootstrap';
-import {
-  getDraftResolutionChain,
-  getPublishedContent,
-  resolveForm,
-} from '@/lib/forms';
+import { updateFormDraft } from '@/store/slices/formsSlice';
+import { getDraftResolutionChain, resolveForm } from '@/lib/forms';
 import { ErrorState } from '@/components/shared/ScreenStates';
-import type { FormContent, FormRecord, ResolvedForm } from '@/types';
-
-function clone<T>(v: T): T {
-  return JSON.parse(JSON.stringify(v)) as T;
-}
-
-function ensureDraft(form: FormRecord): FormContent {
-  if (form.draft) return clone(form.draft);
-  const pub = getPublishedContent(form);
-  if (pub) return clone(pub);
-  return {
-    settings: { title: form.name },
-    ownFields: [],
-    elements: [],
-    overrides: {},
-    locks: [],
-  };
-}
+import {
+  ensureDraft,
+  getItemId,
+  reorderResolvedItem,
+} from '@/lib/builder/helpers';
+import { isPageSectionType, SECTION_REGISTRY } from '@/lib/builder/sections';
+import type { FormContent, ResolvedForm } from '@/types';
 
 export default function FormPreviewPage() {
   const params = useParams<{ formId: string }>();
@@ -46,6 +36,17 @@ export default function FormPreviewPage() {
   const [previewMode, setPreviewMode] = useState<'desktop' | 'mobile'>(
     'desktop',
   );
+  const [showSectionOrder, setShowSectionOrder] = useState(true);
+  const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
+  const [savingOrder, setSavingOrder] = useState(false);
+  const [orderSaved, setOrderSaved] = useState(false);
+  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+    };
+  }, []);
 
   if (!initialized && !error) {
     return (
@@ -86,11 +87,12 @@ export default function FormPreviewPage() {
     );
   }
 
+  let draft: FormContent | null = null;
   let resolved: ResolvedForm | null = null;
   try {
-    const draft = ensureDraft(form);
+    draft = ensureDraft(form);
     const chain = getDraftResolutionChain(
-      forms.map((f) => (f.id === form.id ? { ...f, draft } : f)) as any,
+      forms.map((f) => (f.id === form.id ? { ...f, draft: draft! } : f)) as any,
       form.id,
       { allowAncestorDraftFallback: true },
     );
@@ -99,11 +101,125 @@ export default function FormPreviewPage() {
     resolved = null;
   }
 
+  const pageSections: PreviewSectionSummary[] = resolved
+    ? resolved.items
+        .filter(
+          (item) =>
+            item.kind === 'element' && isPageSectionType(item.element.type),
+        )
+        .map((item) => {
+          const el = (
+            item as Extract<
+              (typeof resolved.items)[number],
+              { kind: 'element' }
+            >
+          ).element;
+          return {
+            id: el.id,
+            label:
+              el.sectionLabel?.trim() ||
+              SECTION_REGISTRY[el.type]?.label ||
+              el.type,
+            type: el.type,
+            locked: Boolean(
+              (
+                item as Extract<
+                  (typeof resolved.items)[number],
+                  { kind: 'element' }
+                >
+              ).locked,
+            ),
+            hidden: Boolean(el.hidden),
+          };
+        })
+    : [];
+
+  const isFullPage = pageSections.length > 0;
+
+  const persistOrder = async (nextDraft: FormContent, movedId: string) => {
+    setActiveSectionId(movedId);
+    setSavingOrder(true);
+    setOrderSaved(false);
+    try {
+      await dispatch(updateFormDraft({ formId: form.id, draft: nextDraft }));
+      setOrderSaved(true);
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = setTimeout(() => setOrderSaved(false), 2000);
+    } finally {
+      setSavingOrder(false);
+    }
+  };
+
+  const handleReorder = (activeId: string, overId: string) => {
+    if (!draft || !resolved) return;
+    const overIndex = resolved.items.findIndex((i) => getItemId(i) === overId);
+    if (overIndex === -1) return;
+    const result = reorderResolvedItem({
+      draft,
+      resolved,
+      formId: form.id,
+      itemId: activeId,
+      targetIndex: overIndex,
+    });
+    if (!result) return;
+    void persistOrder(result.nextDraft, activeId);
+  };
+
+  const handleMove = (id: string, direction: 'up' | 'down') => {
+    if (!draft || !resolved) return;
+    const sectionIdx = pageSections.findIndex((s) => s.id === id);
+    if (sectionIdx === -1) return;
+    const targetSectionIdx =
+      direction === 'up' ? sectionIdx - 1 : sectionIdx + 1;
+    if (targetSectionIdx < 0 || targetSectionIdx >= pageSections.length) return;
+    const targetId = pageSections[targetSectionIdx].id;
+    const targetIndex = resolved.items.findIndex(
+      (i) => getItemId(i) === targetId,
+    );
+    if (targetIndex === -1) return;
+    const result = reorderResolvedItem({
+      draft,
+      resolved,
+      formId: form.id,
+      itemId: id,
+      targetIndex,
+    });
+    if (!result) return;
+    void persistOrder(result.nextDraft, id);
+  };
+
+  const handleSelectSection = (id: string) => {
+    setActiveSectionId(id);
+    const el = document.querySelector(`[data-section-id="${CSS.escape(id)}"]`);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handlePreviewClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isFullPage) return;
+    const target = e.target as HTMLElement | null;
+    const sectionEl = target?.closest<HTMLElement>('[data-section-id]');
+    const id = sectionEl?.dataset.sectionId;
+    if (!id) return;
+    setActiveSectionId(id);
+    if (!showSectionOrder) setShowSectionOrder(true);
+    requestAnimationFrame(() => {
+      const row = document.querySelector(
+        `[data-order-section-id="${CSS.escape(id)}"]`,
+      );
+      row?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  };
+
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
+    <div
+      className={cn(
+        'mx-auto space-y-4',
+        isFullPage ? 'max-w-[1440px]' : 'max-w-5xl',
+      )}
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
-          href={`/forms/${form.id}/edit`}
+          href={`/pages/${form.id}/edit`}
           className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }))}
         >
           <ArrowLeft className="mr-2 size-4" />
@@ -114,6 +230,19 @@ export default function FormPreviewPage() {
             <Eye className="size-4" />
             Applicant preview
           </div>
+          {isFullPage ? (
+            <Button
+              type="button"
+              size="sm"
+              variant={showSectionOrder ? 'secondary' : 'outline'}
+              onClick={() => setShowSectionOrder((v) => !v)}
+              aria-pressed={showSectionOrder}
+              className="gap-1.5"
+            >
+              <ListOrdered className="size-4" />
+              Section order
+            </Button>
+          ) : null}
           <div className="bg-background flex items-center rounded-md border p-0.5">
             <Button
               type="button"
@@ -148,20 +277,52 @@ export default function FormPreviewPage() {
         </p>
       </div>
       {resolved ? (
-        <div
-          className={cn(
-            'bg-background rounded-lg border p-4 sm:p-8',
-            previewMode === 'mobile' ? 'mx-auto max-w-[390px]' : 'w-full',
-          )}
-        >
-          <FormRenderer
-            resolved={resolved}
-            onSubmit={() => {}}
-            disableSubmit
-            submitLabel="Submit (preview disabled)"
-            previewMode={previewMode}
-          />
-        </div>
+        isFullPage && showSectionOrder ? (
+          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+            <div
+              onClickCapture={handlePreviewClick}
+              className={cn(
+                'bg-background overflow-hidden rounded-lg border p-0',
+                previewMode === 'mobile' ? 'mx-auto max-w-[390px]' : 'w-full',
+              )}
+            >
+              <FormRenderer
+                resolved={resolved}
+                onSubmit={() => {}}
+                disableSubmit
+                submitLabel="Submit (preview disabled)"
+                previewMode={previewMode}
+              />
+            </div>
+            <PreviewSectionOrderPanel
+              sections={pageSections}
+              activeSectionId={activeSectionId}
+              saving={savingOrder}
+              saved={orderSaved}
+              onSelectSection={handleSelectSection}
+              onReorder={handleReorder}
+              onMove={handleMove}
+              onClose={() => setShowSectionOrder(false)}
+            />
+          </div>
+        ) : (
+          <div
+            onClickCapture={handlePreviewClick}
+            className={cn(
+              'bg-background overflow-hidden rounded-lg border',
+              isFullPage ? 'p-0' : 'p-4 sm:p-8',
+              previewMode === 'mobile' ? 'mx-auto max-w-[390px]' : 'w-full',
+            )}
+          >
+            <FormRenderer
+              resolved={resolved}
+              onSubmit={() => {}}
+              disableSubmit
+              submitLabel="Submit (preview disabled)"
+              previewMode={previewMode}
+            />
+          </div>
+        )
       ) : (
         <p className="text-muted-foreground text-sm">
           Unable to render preview for this form.

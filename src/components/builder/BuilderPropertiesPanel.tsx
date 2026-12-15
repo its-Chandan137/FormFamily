@@ -8,8 +8,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { RichTextEditor } from '@/components/builder/RichTextEditor';
+import { PageSectionProperties } from '@/components/builder/PageSectionProperties';
+import { SectionAppearanceControls } from '@/components/builder/SectionAppearanceControls';
+import { EmbeddedFormFieldsSection } from '@/components/builder/EmbeddedFormFieldsSection';
+import type { PaletteItemDef } from '@/components/builder/BuilderPalette';
+import { ThemeAndMotionPicker } from '@/components/builder/ThemeAndMotionPicker';
 import { SegmentedControl } from '@/components/shared/SegmentedControl';
 import { FieldTypeIcon } from '@/components/shared/FieldTypeIcon';
+import { isPageSectionType, SECTION_REGISTRY } from '@/lib/builder/sections';
 import { cn } from '@/lib/utils';
 import type {
   FormContent,
@@ -63,6 +69,8 @@ function friendlyTypeLabel(type: string) {
     divider: 'Divider line',
     section: 'Section',
   };
+  const sectionMeta = SECTION_REGISTRY[type as keyof typeof SECTION_REGISTRY];
+  if (sectionMeta) return sectionMeta.label;
   return map[type] ?? type;
 }
 
@@ -109,22 +117,26 @@ function SimpleSection({
 }
 
 function OptionsEditor({
-  field,
-  onUpdate,
+  fieldKey,
+  options,
+  disabled,
+  onUpdateOptions,
 }: {
-  field: OwnField;
-  onUpdate: (patch: Partial<OwnField>, coalesceKey?: string) => void;
+  fieldKey: string;
+  options: string[];
+  disabled?: boolean;
+  onUpdateOptions: (next: string[], coalesceKey?: string) => void;
 }) {
-  const options = field.options ?? [];
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <Label className="text-sm font-medium text-[#17213D]">Choices</Label>
         <button
           type="button"
-          className="text-xs font-medium text-[#5945F5] hover:underline"
+          disabled={disabled}
+          className="text-xs font-medium text-[#2563EB] hover:underline disabled:opacity-50"
           onClick={() =>
-            onUpdate({ options: [...options, `Option ${options.length + 1}`] })
+            onUpdateOptions([...options, `Option ${options.length + 1}`])
           }
         >
           + Add choice
@@ -132,16 +144,14 @@ function OptionsEditor({
       </div>
       <div className="space-y-2">
         {options.map((opt, idx) => (
-          <div key={`${field.key}-${idx}`} className="flex items-center gap-2">
+          <div key={`${fieldKey}-${idx}`} className="flex items-center gap-2">
             <Input
               value={opt}
+              disabled={disabled}
               onChange={(e) => {
                 const next = [...options];
                 next[idx] = e.target.value;
-                onUpdate(
-                  { options: next },
-                  `field.${field.key}.options.${idx}`,
-                );
+                onUpdateOptions(next, `field.${fieldKey}.options.${idx}`);
               }}
               className="h-10 border-[#E5E9F2]"
               placeholder={`Option ${idx + 1}`}
@@ -150,10 +160,11 @@ function OptionsEditor({
               type="button"
               variant="ghost"
               size="icon-sm"
+              disabled={disabled}
               className="text-[#75809A] hover:text-red-600"
               aria-label={`Remove option ${opt || idx + 1}`}
               onClick={() =>
-                onUpdate({ options: options.filter((_, i) => i !== idx) })
+                onUpdateOptions(options.filter((_, i) => i !== idx))
               }
             >
               <X className="size-4" />
@@ -167,6 +178,135 @@ function OptionsEditor({
         ) : null}
       </div>
     </div>
+  );
+}
+
+function FieldValidationControls({
+  fieldType,
+  validation,
+  disabled,
+  onUpdateValidation,
+}: {
+  fieldType: string;
+  validation: OwnField['validation'];
+  disabled?: boolean;
+  onUpdateValidation: (next: NonNullable<OwnField['validation']>) => void;
+}) {
+  const v = validation ?? {};
+  return (
+    <>
+      {['text', 'textarea', 'email', 'phone'].includes(fieldType) ? (
+        <div className="grid grid-cols-2 gap-2">
+          <label className="space-y-1 text-xs">
+            <span className="text-[#4B587C]">Min length</span>
+            <Input
+              type="number"
+              className="h-9"
+              disabled={disabled}
+              value={v.min ?? ''}
+              onChange={(e) =>
+                onUpdateValidation({
+                  ...v,
+                  min: e.target.value ? Number(e.target.value) : undefined,
+                })
+              }
+            />
+          </label>
+          <label className="space-y-1 text-xs">
+            <span className="text-[#4B587C]">Max length</span>
+            <Input
+              type="number"
+              className="h-9"
+              disabled={disabled}
+              value={v.max ?? ''}
+              onChange={(e) =>
+                onUpdateValidation({
+                  ...v,
+                  max: e.target.value ? Number(e.target.value) : undefined,
+                })
+              }
+            />
+          </label>
+        </div>
+      ) : null}
+
+      {['number', 'currency', 'rating', 'slider'].includes(fieldType) ? (
+        <div className="grid grid-cols-2 gap-2">
+          <label className="space-y-1 text-xs">
+            <span className="text-[#4B587C]">Min value</span>
+            <Input
+              type="number"
+              className="h-9"
+              disabled={disabled}
+              value={v.min ?? ''}
+              onChange={(e) =>
+                onUpdateValidation({
+                  ...v,
+                  min: e.target.value ? Number(e.target.value) : undefined,
+                })
+              }
+            />
+          </label>
+          <label className="space-y-1 text-xs">
+            <span className="text-[#4B587C]">Max value</span>
+            <Input
+              type="number"
+              className="h-9"
+              disabled={disabled}
+              value={v.max ?? ''}
+              onChange={(e) =>
+                onUpdateValidation({
+                  ...v,
+                  max: e.target.value ? Number(e.target.value) : undefined,
+                })
+              }
+            />
+          </label>
+        </div>
+      ) : null}
+
+      {['file', 'file_multiple'].includes(fieldType) ? (
+        <div className="space-y-2">
+          <label className="space-y-1 text-xs">
+            <span className="text-[#4B587C]">
+              Allowed file types (comma separated)
+            </span>
+            <Input
+              className="h-9"
+              disabled={disabled}
+              value={(v.allowedFileTypes ?? []).join(', ')}
+              onChange={(e) =>
+                onUpdateValidation({
+                  ...v,
+                  allowedFileTypes: e.target.value
+                    .split(',')
+                    .map((s) => s.trim())
+                    .filter(Boolean),
+                })
+              }
+              placeholder="pdf, png, jpg"
+            />
+          </label>
+          <label className="space-y-1 text-xs">
+            <span className="text-[#4B587C]">Max file size (MB)</span>
+            <Input
+              type="number"
+              className="h-9"
+              disabled={disabled}
+              value={v.maxFileSizeMb ?? ''}
+              onChange={(e) =>
+                onUpdateValidation({
+                  ...v,
+                  maxFileSizeMb: e.target.value
+                    ? Number(e.target.value)
+                    : undefined,
+                })
+              }
+            />
+          </label>
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -393,7 +533,13 @@ function OwnFieldProperties({
         ) : null}
 
         {hasOptions ? (
-          <OptionsEditor field={field} onUpdate={onUpdate} />
+          <OptionsEditor
+            fieldKey={field.key}
+            options={field.options ?? []}
+            onUpdateOptions={(next, coalesceKey) =>
+              onUpdate({ options: next }, coalesceKey)
+            }
+          />
         ) : null}
 
         <div className="flex items-center justify-between rounded-xl border border-[#E5E9F2] px-3 py-3">
@@ -489,131 +635,11 @@ function OwnFieldProperties({
             onChange={(next) => onUpdate({ visibilityCondition: next })}
           />
 
-          {['text', 'textarea', 'email', 'phone'].includes(field.type) ? (
-            <div className="grid grid-cols-2 gap-2">
-              <label className="space-y-1 text-xs">
-                <span className="text-[#4B587C]">Min length</span>
-                <Input
-                  type="number"
-                  className="h-9"
-                  value={v.min ?? ''}
-                  onChange={(e) =>
-                    onUpdate({
-                      validation: {
-                        ...v,
-                        min: e.target.value
-                          ? Number(e.target.value)
-                          : undefined,
-                      },
-                    })
-                  }
-                />
-              </label>
-              <label className="space-y-1 text-xs">
-                <span className="text-[#4B587C]">Max length</span>
-                <Input
-                  type="number"
-                  className="h-9"
-                  value={v.max ?? ''}
-                  onChange={(e) =>
-                    onUpdate({
-                      validation: {
-                        ...v,
-                        max: e.target.value
-                          ? Number(e.target.value)
-                          : undefined,
-                      },
-                    })
-                  }
-                />
-              </label>
-            </div>
-          ) : null}
-
-          {['number', 'currency', 'rating', 'slider'].includes(field.type) ? (
-            <div className="grid grid-cols-2 gap-2">
-              <label className="space-y-1 text-xs">
-                <span className="text-[#4B587C]">Min value</span>
-                <Input
-                  type="number"
-                  className="h-9"
-                  value={v.min ?? ''}
-                  onChange={(e) =>
-                    onUpdate({
-                      validation: {
-                        ...v,
-                        min: e.target.value
-                          ? Number(e.target.value)
-                          : undefined,
-                      },
-                    })
-                  }
-                />
-              </label>
-              <label className="space-y-1 text-xs">
-                <span className="text-[#4B587C]">Max value</span>
-                <Input
-                  type="number"
-                  className="h-9"
-                  value={v.max ?? ''}
-                  onChange={(e) =>
-                    onUpdate({
-                      validation: {
-                        ...v,
-                        max: e.target.value
-                          ? Number(e.target.value)
-                          : undefined,
-                      },
-                    })
-                  }
-                />
-              </label>
-            </div>
-          ) : null}
-
-          {['file', 'file_multiple'].includes(field.type) ? (
-            <div className="space-y-2">
-              <label className="space-y-1 text-xs">
-                <span className="text-[#4B587C]">
-                  Allowed file types (comma separated)
-                </span>
-                <Input
-                  className="h-9"
-                  value={(v.allowedFileTypes ?? []).join(', ')}
-                  onChange={(e) =>
-                    onUpdate({
-                      validation: {
-                        ...v,
-                        allowedFileTypes: e.target.value
-                          .split(',')
-                          .map((s) => s.trim())
-                          .filter(Boolean),
-                      },
-                    })
-                  }
-                  placeholder="pdf, png, jpg"
-                />
-              </label>
-              <label className="space-y-1 text-xs">
-                <span className="text-[#4B587C]">Max file size (MB)</span>
-                <Input
-                  type="number"
-                  className="h-9"
-                  value={v.maxFileSizeMb ?? ''}
-                  onChange={(e) =>
-                    onUpdate({
-                      validation: {
-                        ...v,
-                        maxFileSizeMb: e.target.value
-                          ? Number(e.target.value)
-                          : undefined,
-                      },
-                    })
-                  }
-                />
-              </label>
-            </div>
-          ) : null}
+          <FieldValidationControls
+            fieldType={field.type}
+            validation={v}
+            onUpdateValidation={(next) => onUpdate({ validation: next })}
+          />
 
           <div className="flex items-center justify-between rounded-lg border border-[#E5E9F2] px-3 py-2.5">
             <div>
@@ -671,192 +697,318 @@ function OwnElementProperties({
   onUpdate,
   onDelete,
   onDuplicate,
+  isLocked,
+  onToggleLock,
   steps,
   onSetStepId,
+  settings,
+  paletteItems,
+  existingFieldKeys,
+  onAddFormField,
 }: {
   element: LayoutElement;
   resolvedItems: ResolvedItem[];
   onUpdate: (patch: Partial<LayoutElement>, coalesceKey?: string) => void;
   onDelete: () => void;
   onDuplicate: () => void;
+  isLocked: boolean;
+  onToggleLock: () => void;
   steps?: FormContent['steps'];
   onSetStepId?: (stepId: string | undefined) => void;
+  settings: FormContent['settings'];
+  paletteItems?: PaletteItemDef[];
+  existingFieldKeys?: Set<string>;
+  onAddFormField?: (item: PaletteItemDef) => void;
 }) {
+  const [formSectionTab, setFormSectionTab] = useState<'fields' | 'settings'>(
+    'fields',
+  );
+  const showFormTabs =
+    element.type === 'form_section' &&
+    !!paletteItems &&
+    !!existingFieldKeys &&
+    !!onAddFormField;
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="border-b border-[#E5E9F2] px-4 py-4">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-[#F1EEFF] text-[#5945F5]">
+          <div className="flex size-10 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#2563EB]">
             <FieldTypeIcon type={element.type} className="size-5" />
           </div>
           <div>
             <div className="text-sm font-semibold text-[#17213D]">
               {friendlyTypeLabel(element.type)}
             </div>
-            <div className="text-xs text-[#75809A]">Edit this item</div>
+            <div className="text-xs text-[#75809A]">Edit this section</div>
           </div>
         </div>
+        {showFormTabs ? (
+          <div className="mt-3 grid grid-cols-2 gap-1 rounded-lg bg-[#F4F6FA] p-1">
+            <button
+              type="button"
+              onClick={() => setFormSectionTab('fields')}
+              className={cn(
+                'rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors',
+                formSectionTab === 'fields'
+                  ? 'bg-white text-[#17213D] shadow-xs'
+                  : 'text-[#75809A] hover:text-[#17213D]',
+              )}
+            >
+              Add fields
+            </button>
+            <button
+              type="button"
+              onClick={() => setFormSectionTab('settings')}
+              className={cn(
+                'rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors',
+                formSectionTab === 'settings'
+                  ? 'bg-white text-[#17213D] shadow-xs'
+                  : 'text-[#75809A] hover:text-[#17213D]',
+              )}
+            >
+              Section settings
+            </button>
+          </div>
+        ) : null}
       </div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
-        {element.type === 'heading' ? (
-          <div className="space-y-1.5">
-            <Label>Heading text</Label>
-            <Input
-              className="h-11 border-[#E5E9F2]"
-              value={String(element.props.text ?? '')}
-              onChange={(e) =>
-                onUpdate(
-                  { props: { ...element.props, text: e.target.value } },
-                  `el.${element.id}.text`,
-                )
-              }
-            />
-          </div>
-        ) : null}
-        {element.type === 'section' ? (
-          <>
-            <div className="space-y-1.5">
-              <Label>Section title</Label>
-              <Input
-                className="h-11 border-[#E5E9F2]"
-                value={String(element.props.title ?? '')}
-                onChange={(e) =>
-                  onUpdate(
-                    { props: { ...element.props, title: e.target.value } },
-                    `el.${element.id}.title`,
-                  )
-                }
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Description (optional)</Label>
-              <Input
-                className="h-11 border-[#E5E9F2]"
-                value={String(element.props.description ?? '')}
-                onChange={(e) =>
-                  onUpdate(
-                    {
-                      props: { ...element.props, description: e.target.value },
-                    },
-                    `el.${element.id}.description`,
-                  )
-                }
-              />
-            </div>
-          </>
-        ) : null}
-        {element.type === 'logo' ? (
-          <>
-            <div className="space-y-1.5">
-              <Label>Logo image URL</Label>
-              <Input
-                className="h-11 border-[#E5E9F2]"
-                value={String(element.props.src ?? '')}
-                onChange={(e) =>
-                  onUpdate(
-                    { props: { ...element.props, src: e.target.value } },
-                    `el.${element.id}.src`,
-                  )
-                }
-                placeholder="https://..."
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Upload logo</Label>
-              <Input
-                type="file"
-                accept="image/*"
-                className="h-11 border-[#E5E9F2] pt-2"
-                onChange={async (e: ChangeEvent<HTMLInputElement>) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  const dataUrl = await readImageAsDataUrl(file);
-                  onUpdate({ props: { ...element.props, src: dataUrl } });
-                  e.target.value = '';
-                }}
-              />
-              {String(element.props.src ?? '').trim() ? (
-                <div className="flex items-center gap-3 rounded-lg border border-[#E5E9F2] p-2">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={String(element.props.src)}
-                    alt={String(element.props.alt ?? 'Logo preview')}
-                    className="h-10 max-w-[140px] object-contain"
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                      onUpdate({ props: { ...element.props, src: '' } })
-                    }
-                  >
-                    Remove
-                  </Button>
-                </div>
-              ) : null}
-            </div>
-            <div className="space-y-1.5">
-              <Label>Alt text</Label>
-              <Input
-                className="h-11 border-[#E5E9F2]"
-                value={String(element.props.alt ?? '')}
-                onChange={(e) =>
-                  onUpdate(
-                    { props: { ...element.props, alt: e.target.value } },
-                    `el.${element.id}.alt`,
-                  )
-                }
-                placeholder="Company logo"
-              />
-            </div>
-          </>
-        ) : null}
-        {element.type === 'richtext' ? (
-          <div className="space-y-1.5">
-            <Label>Content</Label>
-            <RichTextEditor
-              value={String(element.props.html ?? '')}
-              onChange={(html) =>
-                onUpdate(
-                  { props: { ...element.props, html } },
-                  `el.${element.id}.html`,
-                )
-              }
-            />
-          </div>
-        ) : null}
-        {element.type === 'divider' ? (
-          <p className="text-sm text-[#75809A]">
-            This adds a simple line to separate parts of your form.
-          </p>
-        ) : null}
-
-        {steps && steps.length > 0 && onSetStepId ? (
-          <div className="space-y-1.5">
-            <Label className="text-sm font-medium text-[#17213D]">Step</Label>
-            <select
-              className="h-11 w-full rounded-xl border border-[#E5E9F2] bg-white px-3 text-sm"
-              value={element.stepId ?? ''}
-              onChange={(e) => onSetStepId(e.target.value || undefined)}
-            >
-              <option value="">Default (first step)</option>
-              {steps.map((st, idx) => (
-                <option key={st.id} value={st.id}>
-                  {idx + 1}. {st.title}
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : null}
-
-        <SimpleSection title="More options" description="Advanced settings">
-          <VisibilityEditor
-            resolvedItems={resolvedItems}
-            value={element.visibilityCondition}
-            onChange={(next) => onUpdate({ visibilityCondition: next })}
+        {showFormTabs && formSectionTab === 'fields' ? (
+          <EmbeddedFormFieldsSection
+            paletteItems={paletteItems}
+            existingFieldKeys={existingFieldKeys}
+            onAddField={onAddFormField}
           />
-        </SimpleSection>
+        ) : (
+          <>
+            <div className="flex items-center justify-between rounded-xl border border-[#E5E9F2] bg-[#FBFCFE] px-3 py-2.5">
+              <div>
+                <div className="text-sm font-medium text-[#17213D]">
+                  Include on page
+                </div>
+                <div className="text-xs text-[#75809A]">
+                  Toggle off to exclude without deleting
+                </div>
+              </div>
+              <Switch
+                checked={!element.hidden}
+                onCheckedChange={(checked) => onUpdate({ hidden: !checked })}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-[#17213D]">
+                Section label (for outline)
+              </Label>
+              <Input
+                className="h-9 border-[#E5E9F2] text-sm"
+                value={element.sectionLabel ?? ''}
+                placeholder={friendlyTypeLabel(element.type)}
+                onChange={(e) =>
+                  onUpdate(
+                    { sectionLabel: e.target.value },
+                    `el.${element.id}.sectionLabel`,
+                  )
+                }
+              />
+            </div>
+
+            {isPageSectionType(element.type) ? (
+              <PageSectionProperties
+                element={element}
+                onChangeProps={(props, coalesceKey) =>
+                  onUpdate({ props }, coalesceKey)
+                }
+              />
+            ) : null}
+            {element.type === 'heading' ? (
+              <div className="space-y-1.5">
+                <Label>Heading text</Label>
+                <Input
+                  className="h-11 border-[#E5E9F2]"
+                  value={String(element.props.text ?? '')}
+                  onChange={(e) =>
+                    onUpdate(
+                      { props: { ...element.props, text: e.target.value } },
+                      `el.${element.id}.text`,
+                    )
+                  }
+                />
+              </div>
+            ) : null}
+            {element.type === 'section' ? (
+              <>
+                <div className="space-y-1.5">
+                  <Label>Section title</Label>
+                  <Input
+                    className="h-11 border-[#E5E9F2]"
+                    value={String(element.props.title ?? '')}
+                    onChange={(e) =>
+                      onUpdate(
+                        { props: { ...element.props, title: e.target.value } },
+                        `el.${element.id}.title`,
+                      )
+                    }
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Description (optional)</Label>
+                  <Input
+                    className="h-11 border-[#E5E9F2]"
+                    value={String(element.props.description ?? '')}
+                    onChange={(e) =>
+                      onUpdate(
+                        {
+                          props: {
+                            ...element.props,
+                            description: e.target.value,
+                          },
+                        },
+                        `el.${element.id}.description`,
+                      )
+                    }
+                  />
+                </div>
+              </>
+            ) : null}
+            {element.type === 'logo' ? (
+              <>
+                <div className="space-y-1.5">
+                  <Label>Logo image URL</Label>
+                  <Input
+                    className="h-11 border-[#E5E9F2]"
+                    value={String(element.props.src ?? '')}
+                    onChange={(e) =>
+                      onUpdate(
+                        { props: { ...element.props, src: e.target.value } },
+                        `el.${element.id}.src`,
+                      )
+                    }
+                    placeholder="https://..."
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Upload logo</Label>
+                  <Input
+                    type="file"
+                    accept="image/*"
+                    className="h-11 border-[#E5E9F2] pt-2"
+                    onChange={async (e: ChangeEvent<HTMLInputElement>) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const dataUrl = await readImageAsDataUrl(file);
+                      onUpdate({ props: { ...element.props, src: dataUrl } });
+                      e.target.value = '';
+                    }}
+                  />
+                  {String(element.props.src ?? '').trim() ? (
+                    <div className="flex items-center gap-3 rounded-lg border border-[#E5E9F2] p-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={String(element.props.src)}
+                        alt={String(element.props.alt ?? 'Logo preview')}
+                        className="h-10 max-w-[140px] object-contain"
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          onUpdate({ props: { ...element.props, src: '' } })
+                        }
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Alt text</Label>
+                  <Input
+                    className="h-11 border-[#E5E9F2]"
+                    value={String(element.props.alt ?? '')}
+                    onChange={(e) =>
+                      onUpdate(
+                        { props: { ...element.props, alt: e.target.value } },
+                        `el.${element.id}.alt`,
+                      )
+                    }
+                    placeholder="Company logo"
+                  />
+                </div>
+              </>
+            ) : null}
+            {element.type === 'richtext' ? (
+              <div className="space-y-1.5">
+                <Label>Content</Label>
+                <RichTextEditor
+                  value={String(element.props.html ?? '')}
+                  onChange={(html) =>
+                    onUpdate(
+                      { props: { ...element.props, html } },
+                      `el.${element.id}.html`,
+                    )
+                  }
+                />
+              </div>
+            ) : null}
+            {element.type === 'divider' ? (
+              <p className="text-sm text-[#75809A]">
+                This adds a simple line to separate parts of your form.
+              </p>
+            ) : null}
+
+            {steps && steps.length > 0 && onSetStepId ? (
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-[#17213D]">
+                  Step
+                </Label>
+                <select
+                  className="h-11 w-full rounded-xl border border-[#E5E9F2] bg-white px-3 text-sm"
+                  value={element.stepId ?? ''}
+                  onChange={(e) => onSetStepId(e.target.value || undefined)}
+                >
+                  <option value="">Default (first step)</option>
+                  {steps.map((st, idx) => (
+                    <option key={st.id} value={st.id}>
+                      {idx + 1}. {st.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+
+            <SimpleSection
+              title="More options"
+              description="Typography, colors, lock & visibility"
+            >
+              <SectionAppearanceControls
+                elementId={element.id}
+                props={element.props ?? {}}
+                settings={settings}
+                onChangeProps={(props, coalesceKey) =>
+                  onUpdate({ props }, coalesceKey)
+                }
+              />
+              <div className="flex items-center justify-between rounded-lg border border-[#E5E9F2] px-3 py-2.5">
+                <div>
+                  <div className="text-xs font-medium text-[#17213D]">
+                    Lock for child pages
+                  </div>
+                  <div className="text-[11px] text-[#75809A]">
+                    Prevent child pages from editing or excluding
+                  </div>
+                </div>
+                <Switch checked={isLocked} onCheckedChange={onToggleLock} />
+              </div>
+              <VisibilityEditor
+                resolvedItems={resolvedItems}
+                value={element.visibilityCondition}
+                onChange={(next) => onUpdate({ visibilityCondition: next })}
+              />
+            </SimpleSection>
+          </>
+        )}
       </div>
       <div className="flex gap-2 border-t border-[#E5E9F2] p-3">
         <Button
@@ -885,7 +1037,12 @@ function InheritedProperties({
   resolvedItems,
   onSetOverride,
   onSetElementOverride,
+  onToggleElementHidden,
   onResetInherited,
+  settings,
+  paletteItems,
+  existingFieldKeys,
+  onAddFormField,
 }: {
   item: ResolvedItem;
   resolvedItems: ResolvedItem[];
@@ -895,34 +1052,78 @@ function InheritedProperties({
     props: Record<string, unknown>,
     coalesceKey?: string,
   ) => void;
+  onToggleElementHidden?: (id: string, hidden: boolean) => void;
   onResetInherited: (key: string) => void;
+  settings: FormContent['settings'];
+  paletteItems?: PaletteItemDef[];
+  existingFieldKeys?: Set<string>;
+  onAddFormField?: (item: PaletteItemDef) => void;
 }) {
+  const [formSectionTab, setFormSectionTab] = useState<'fields' | 'settings'>(
+    'fields',
+  );
   const isField = item.kind === 'field';
   const type = isField ? item.field.type : item.element.type;
   const label = isField
     ? item.field.label
     : String(
-        item.element.props.title ??
+        item.element.sectionLabel ??
+          item.element.props.heading ??
+          item.element.props.title ??
           item.element.props.text ??
           friendlyTypeLabel(item.element.type),
       );
   const id = isField ? item.field.key : item.element.id;
-  const locked = isField && item.field.locked;
+  const locked = isField ? item.field.locked : !!item.locked;
+  const showFormTabs =
+    !isField &&
+    item.element.type === 'form_section' &&
+    !!paletteItems &&
+    !!existingFieldKeys &&
+    !!onAddFormField;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="border-b border-[#E5E9F2] px-4 py-4">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-[#F1EEFF] text-[#5945F5]">
+          <div className="flex size-10 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#2563EB]">
             <FieldTypeIcon type={type} className="size-5" />
           </div>
           <div>
             <div className="text-sm font-semibold text-[#17213D]">{label}</div>
             <div className="text-xs text-[#75809A]">
-              From parent form Â· {friendlyTypeLabel(type)}
+              From parent form &middot; {friendlyTypeLabel(type)}
             </div>
           </div>
         </div>
+        {showFormTabs ? (
+          <div className="mt-3 grid grid-cols-2 gap-1 rounded-lg bg-[#F4F6FA] p-1">
+            <button
+              type="button"
+              onClick={() => setFormSectionTab('fields')}
+              className={cn(
+                'rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors',
+                formSectionTab === 'fields'
+                  ? 'bg-white text-[#17213D] shadow-xs'
+                  : 'text-[#75809A] hover:text-[#17213D]',
+              )}
+            >
+              Add fields
+            </button>
+            <button
+              type="button"
+              onClick={() => setFormSectionTab('settings')}
+              className={cn(
+                'rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors',
+                formSectionTab === 'settings'
+                  ? 'bg-white text-[#17213D] shadow-xs'
+                  : 'text-[#75809A] hover:text-[#17213D]',
+              )}
+            >
+              Section settings
+            </button>
+          </div>
+        ) : null}
       </div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
         {locked ? (
@@ -959,6 +1160,20 @@ function InheritedProperties({
                 }
               />
             </div>
+            {[
+              'select',
+              'multiselect',
+              'radio',
+              'checkbox_group',
+              'likert',
+            ].includes(item.field.type) ? (
+              <OptionsEditor
+                fieldKey={item.field.key}
+                options={item.field.options ?? []}
+                disabled={locked}
+                onUpdateOptions={(next) => onSetOverride(id, { options: next })}
+              />
+            ) : null}
             <div className="space-y-1.5">
               <Label>Help text (optional)</Label>
               <textarea
@@ -1005,6 +1220,68 @@ function InheritedProperties({
                   }
                 />
               </div>
+              {['radio', 'checkbox_group'].includes(item.field.type) ? (
+                <div className="space-y-1.5">
+                  <Label className="text-sm font-medium text-[#17213D]">
+                    Choice layout
+                  </Label>
+                  <SegmentedControl
+                    ariaLabel="Option layout"
+                    value={item.field.optionLayout ?? 'vertical'}
+                    onValueChange={(v) => {
+                      if (!locked) {
+                        onSetOverride(id, {
+                          optionLayout: v as 'vertical' | 'horizontal',
+                        });
+                      }
+                    }}
+                    options={[
+                      { value: 'vertical', label: 'Vertical' },
+                      { value: 'horizontal', label: 'Horizontal' },
+                    ]}
+                  />
+                </div>
+              ) : null}
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-[#17213D]">
+                  Default value (optional)
+                </Label>
+                <Input
+                  className="h-10 border-[#E5E9F2]"
+                  value={item.field.defaultValue ?? ''}
+                  disabled={locked}
+                  onChange={(e) =>
+                    onSetOverride(id, { defaultValue: e.target.value })
+                  }
+                  placeholder="Pre-filled value"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-[#17213D]">
+                  Column width
+                </Label>
+                <SegmentedControl
+                  ariaLabel="Column width"
+                  value={String(item.field.colSpan ?? 1)}
+                  onValueChange={(v) => {
+                    if (!locked) {
+                      onSetOverride(id, { colSpan: Number(v) as 1 | 2 });
+                    }
+                  }}
+                  options={[
+                    { value: '1', label: 'Half (1 col)' },
+                    { value: '2', label: 'Full (2 cols)' },
+                  ]}
+                />
+              </div>
+              <FieldValidationControls
+                fieldType={item.field.type}
+                validation={item.field.validation}
+                disabled={locked}
+                onUpdateValidation={(next) =>
+                  onSetOverride(id, { validation: next })
+                }
+              />
               <VisibilityEditor
                 resolvedItems={resolvedItems}
                 value={item.field.visibilityCondition}
@@ -1014,8 +1291,40 @@ function InheritedProperties({
               />
             </SimpleSection>
           </>
+        ) : showFormTabs && formSectionTab === 'fields' ? (
+          <EmbeddedFormFieldsSection
+            paletteItems={paletteItems}
+            existingFieldKeys={existingFieldKeys}
+            onAddField={onAddFormField}
+          />
         ) : (
           <>
+            <div className="flex items-center justify-between rounded-xl border border-[#E5E9F2] bg-[#FBFCFE] px-3 py-2.5">
+              <div>
+                <div className="text-sm font-medium text-[#17213D]">
+                  Include on page
+                </div>
+                <div className="text-xs text-[#75809A]">
+                  Exclude this inherited section on this page only
+                </div>
+              </div>
+              <Switch
+                checked={!item.element.hidden}
+                disabled={locked}
+                onCheckedChange={(checked) =>
+                  onToggleElementHidden?.(id, !checked)
+                }
+              />
+            </div>
+            {isPageSectionType(item.element.type) ? (
+              <PageSectionProperties
+                element={item.element}
+                disabled={locked}
+                onChangeProps={(props, coalesceKey) =>
+                  onSetElementOverride(id, props, coalesceKey)
+                }
+              />
+            ) : null}
             {item.element.type === 'heading' ? (
               <div className="space-y-1.5">
                 <Label>Heading text</Label>
@@ -1141,7 +1450,19 @@ function InheritedProperties({
                 </div>
               </>
             ) : null}
-            <SimpleSection title="More options" description="Advanced settings">
+            <SimpleSection
+              title="More options"
+              description="Typography, colors & visibility"
+            >
+              <SectionAppearanceControls
+                elementId={id}
+                props={item.element.props ?? {}}
+                settings={settings}
+                disabled={locked}
+                onChangeProps={(props, coalesceKey) =>
+                  onSetElementOverride(id, props, coalesceKey)
+                }
+              />
               <VisibilityEditor
                 resolvedItems={resolvedItems}
                 value={item.element.visibilityCondition}
@@ -1239,7 +1560,7 @@ function FormSettingsPanel({
           </div>
           <div>
             <div className="text-sm font-semibold text-[#17213D]">
-              Form settings
+              Page settings
             </div>
             <div className="text-xs text-[#75809A]">Customize your form</div>
           </div>
@@ -1247,7 +1568,7 @@ function FormSettingsPanel({
       </div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
         <div className="space-y-1.5">
-          <Label>Form name</Label>
+          <Label>Page name</Label>
           <Input
             className="h-11 border-[#E5E9F2]"
             value={localFormName}
@@ -1259,7 +1580,7 @@ function FormSettingsPanel({
             onKeyDown={(e) => {
               if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
             }}
-            placeholder="Form name"
+            placeholder="Page name"
           />
           <p className="text-xs text-[#75809A]">
             This is the name shown in the dashboard and family graph.
@@ -1282,12 +1603,12 @@ function FormSettingsPanel({
           />
           <p className="text-xs text-[#75809A]">
             {isRoot
-              ? 'Family name is stored on this root form and can differ from the form name.'
-              : 'Editing this updates the family name on the root form.'}
+              ? 'Family name is stored on this root page and can differ from the page name.'
+              : 'Editing this updates the family name on the root page.'}
           </p>
         </div>
         <div className="space-y-1.5">
-          <Label>Public form title</Label>
+          <Label>Public page title</Label>
           <Input
             className="h-11 border-[#E5E9F2]"
             value={s.title ?? ''}
@@ -1305,7 +1626,7 @@ function FormSettingsPanel({
             onChange={(e) =>
               onUpdateSettings({ about: e.target.value }, 'settings.about')
             }
-            placeholder="Tell people what this form is for..."
+            placeholder="Tell people what this page is for..."
           />
         </div>
         <div className="space-y-1.5">
@@ -1322,6 +1643,26 @@ function FormSettingsPanel({
             placeholder="Submit"
           />
         </div>
+        <SimpleSection
+          title="Theme & Animations"
+          description="Brand colors and scroll animations"
+          defaultOpen
+        >
+          <ThemeAndMotionPicker
+            compact
+            primaryColor={draft.settings.primaryColor || '#252b69'}
+            secondaryColor={draft.settings.secondaryColor || '#10165e'}
+            accentColor={draft.settings.accentColor || '#a52225'}
+            animationStyle={draft.settings.animationStyle ?? 'blur-reveal'}
+            onChangeColors={(colors) =>
+              onUpdateSettings(colors, 'settings.theme')
+            }
+            onChangeAnimation={(animationStyle) =>
+              onUpdateSettings({ animationStyle })
+            }
+          />
+        </SimpleSection>
+
         <SimpleSection
           title="Steps (multi-step)"
           description="Define steps to show a stepper"
@@ -1458,6 +1799,7 @@ export function BuilderPropertiesPanel({
   onUpdateOwnField,
   onUpdateOwnElement,
   onSetElementOverride,
+  onToggleElementHidden,
   onSetOverride,
   onResetInherited,
   onToggleLock,
@@ -1474,6 +1816,9 @@ export function BuilderPropertiesPanel({
   isRoot,
   onRenameForm,
   onRenameFamily,
+  paletteItems,
+  existingFieldKeys,
+  onAddFormField,
 }: {
   form: FormRecord;
   draft: FormContent;
@@ -1494,6 +1839,7 @@ export function BuilderPropertiesPanel({
     props: Record<string, unknown>,
     coalesceKey?: string,
   ) => void;
+  onToggleElementHidden?: (id: string, hidden: boolean) => void;
   onSetOverride: (key: string, patch: Record<string, unknown>) => void;
   onResetInherited: (key: string) => void;
   onToggleLock: (keyOrId: string) => void;
@@ -1520,6 +1866,9 @@ export function BuilderPropertiesPanel({
   isRoot: boolean;
   onRenameForm: (name: string) => void;
   onRenameFamily: (name: string) => void;
+  paletteItems?: PaletteItemDef[];
+  existingFieldKeys?: Set<string>;
+  onAddFormField?: (item: PaletteItemDef) => void;
 }) {
   const isOwn = selectedItem
     ? selectedItem.kind === 'field'
@@ -1532,7 +1881,7 @@ export function BuilderPropertiesPanel({
     <aside className="dark:border-border dark:bg-card flex h-full min-h-0 flex-col rounded-xl border border-[#E5E9F2] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)]">
       <div className="flex items-center justify-between border-b border-[#E5E9F2] px-4 py-3">
         <h2 className="text-[15px] font-semibold text-[#17213D]">
-          {selectedItem ? 'Edit selected' : 'Form settings'}
+          {selectedItem ? 'Edit selected' : 'Page settings'}
         </h2>
         <button
           type="button"
@@ -1588,10 +1937,16 @@ export function BuilderPropertiesPanel({
           }
           onDelete={() => onRemoveOwn(selectedItem.element.id, 'element')}
           onDuplicate={onDuplicateSelected}
+          isLocked={!!draft.locks?.includes(selectedItem.element.id)}
+          onToggleLock={() => onToggleLock(selectedItem.element.id)}
           steps={draft.steps}
           onSetStepId={(stepId) =>
             onSetItemStepId?.(selectedItem.element.id, 'element', stepId)
           }
+          settings={draft.settings}
+          paletteItems={paletteItems}
+          existingFieldKeys={existingFieldKeys}
+          onAddFormField={onAddFormField}
         />
       ) : (
         <InheritedProperties
@@ -1599,7 +1954,12 @@ export function BuilderPropertiesPanel({
           resolvedItems={resolvedItems}
           onSetOverride={onSetOverride}
           onSetElementOverride={onSetElementOverride}
+          onToggleElementHidden={onToggleElementHidden}
           onResetInherited={onResetInherited}
+          settings={draft.settings}
+          paletteItems={paletteItems}
+          existingFieldKeys={existingFieldKeys}
+          onAddFormField={onAddFormField}
         />
       )}
     </aside>
