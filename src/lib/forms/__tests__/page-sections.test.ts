@@ -9,7 +9,7 @@ describe('page sections resolution & include/exclude', () => {
     const resolved = resolveForm([jsoc], ['form_gratitude']);
 
     expect(resolved.settings.primaryColor).toBe('#252b69');
-    expect(resolved.settings.accentColor).toBe('#a52225');
+    expect(resolved.settings.accentColor).toBe('#a3232d');
     const elements = resolved.items.filter((i) => i.kind === 'element');
     const fields = resolved.items.filter((i) => i.kind === 'field');
 

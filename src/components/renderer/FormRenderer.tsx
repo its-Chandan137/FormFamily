@@ -866,7 +866,12 @@ export function FormRenderer({
     );
 
     return (
-      <form onSubmit={handleSubmit} className="w-full" noValidate>
+      <form
+        onSubmit={handleSubmit}
+        className="w-full"
+        style={{ fontFamily: "var(--font-exo), 'Exo', sans-serif" }}
+        noValidate
+      >
         {stepItems.map((item, idx) => {
           if (item.kind !== 'element') return null;
           if (!isPageSectionType(item.element.type)) return null;
@@ -882,23 +887,33 @@ export function FormRenderer({
                 ? item.element.props.submitLabel
                 : undefined;
             return (
-              <PageSectionRenderer
+              <div
                 key={`sec-${item.element.id}-${idx}`}
-                element={item.element}
-                settings={resolved.settings}
-                previewMode={previewMode}
-                formChildren={formContentBlock(customSubmit)}
-              />
+                data-section-id={item.element.id}
+                className="scroll-mt-4"
+              >
+                <PageSectionRenderer
+                  element={item.element}
+                  settings={resolved.settings}
+                  previewMode={previewMode}
+                  formChildren={formContentBlock(customSubmit)}
+                />
+              </div>
             );
           }
 
           return (
-            <PageSectionRenderer
+            <div
               key={`sec-${item.element.id}-${idx}`}
-              element={item.element}
-              settings={resolved.settings}
-              previewMode={previewMode}
-            />
+              data-section-id={item.element.id}
+              className="scroll-mt-4"
+            >
+              <PageSectionRenderer
+                element={item.element}
+                settings={resolved.settings}
+                previewMode={previewMode}
+              />
+            </div>
           );
         })}
         {!hasFormSectionElement && fieldItems.length > 0 ? (

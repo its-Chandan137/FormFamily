@@ -57,6 +57,8 @@ export interface OwnField {
   placeholder?: string;
   helpText?: string;
   options?: string[];
+  defaultValue?: string;
+  colSpan?: 1 | 2;
   optionLayout?: 'vertical' | 'horizontal';
   /** Validation rules used by schema building and renderer constraints. */
   validation?: FieldValidation;
@@ -75,6 +77,10 @@ export interface FieldOverride {
   helpText?: string;
   required?: boolean;
   hidden?: boolean;
+  options?: string[];
+  defaultValue?: string;
+  colSpan?: 1 | 2;
+  validation?: FieldValidation;
   optionLayout?: 'vertical' | 'horizontal';
   visibilityCondition?: VisibilityCondition | null;
 }
@@ -86,6 +92,8 @@ export interface ResolvedField {
   placeholder?: string;
   helpText?: string;
   options?: string[];
+  defaultValue?: string;
+  colSpan?: 1 | 2;
   optionLayout?: 'vertical' | 'horizontal';
   validation?: FieldValidation;
   required: boolean;

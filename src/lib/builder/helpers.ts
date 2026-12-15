@@ -143,3 +143,76 @@ export function upsertOwnElement(
   else next.elements[idx] = element;
   return next;
 }
+
+export interface ReorderResult {
+  nextDraft: FormContent;
+  newIndex: number;
+  activeItem: ResolvedItem;
+}
+
+/**
+ * Reorder a resolved item (own or inherited) to `targetIndex` in `resolved.items`,
+ * updating `elements`/`ownFields` anchors for own items or `positionOverrides` for inherited items.
+ * Returns `null` if the item is locked, missing, or its position did not change.
+ */
+export function reorderResolvedItem(params: {
+  draft: FormContent;
+  resolved: ResolvedForm;
+  formId: string;
+  itemId: string;
+  targetIndex: number;
+}): ReorderResult | null {
+  const { draft, resolved, formId, itemId, targetIndex } = params;
+  const oldIndex = resolved.items.findIndex((i) => getItemId(i) === itemId);
+  if (oldIndex === -1) return null;
+
+  const activeItem = resolved.items[oldIndex];
+  if (activeItem.kind === 'field' && activeItem.field.locked) return null;
+  if (activeItem.kind === 'element' && activeItem.locked) return null;
+
+  const newIndex = Math.max(
+    0,
+    Math.min(resolved.items.length - 1, targetIndex),
+  );
+  if (newIndex === oldIndex) return null;
+
+  const ids = resolved.items.map(getItemId);
+  const reordered = ids.slice();
+  reordered.splice(oldIndex, 1);
+  reordered.splice(newIndex, 0, itemId);
+  const reorderedIndex = new Map(reordered.map((id, idx) => [id, idx]));
+  const next = clone(draft);
+
+  if (isOwnCanvasItem(activeItem, formId)) {
+    const ownElOrder = reordered.filter((id) =>
+      next.elements.some((e) => e.id === id),
+    );
+    next.elements.sort(
+      (a, b) =>
+        (reorderedIndex.get(a.id) ?? 0) - (reorderedIndex.get(b.id) ?? 0),
+    );
+    for (let i = 0; i < ownElOrder.length; i++) {
+      const el = next.elements.find((e) => e.id === ownElOrder[i]);
+      if (el) {
+        el.insertAfter = i === 0 ? START_ANCHOR : ownElOrder[i - 1];
+      }
+    }
+
+    next.ownFields.sort(
+      (a, b) =>
+        (reorderedIndex.get(a.key) ?? 0) - (reorderedIndex.get(b.key) ?? 0),
+    );
+    for (const f of next.ownFields) {
+      const posInAll = reorderedIndex.get(f.key) ?? 0;
+      f.insertAfter = posInAll <= 0 ? START_ANCHOR : reordered[posInAll - 1];
+    }
+  } else {
+    const prevId = newIndex <= 0 ? START_ANCHOR : reordered[newIndex - 1];
+    next.positionOverrides = {
+      ...(next.positionOverrides ?? {}),
+      [itemId]: prevId,
+    };
+  }
+
+  return { nextDraft: next, newIndex, activeItem };
+}

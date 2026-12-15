@@ -79,6 +79,7 @@ import type {
 } from '@/types';
 import {
   getDefaultElementProps,
+  isPageSectionType,
   SECTION_REGISTRY,
 } from '@/lib/builder/sections';
 import { AutosaveIndicator } from './AutosaveIndicator';
@@ -102,7 +103,7 @@ import {
   ensureDraft,
   getItemId,
   insertAfterForIndex,
-  isOwnCanvasItem,
+  reorderResolvedItem,
   resolvedItemLabel,
 } from '@/lib/builder/helpers';
 
@@ -791,6 +792,14 @@ export function BuilderEditor({ formId }: { formId: string }) {
         insertAfter,
       };
       const next = clone(draft);
+      if (insertAfter !== null) {
+        for (const f of next.ownFields) {
+          if (f.insertAfter === insertAfter) f.insertAfter = key;
+        }
+        for (const el of next.elements) {
+          if (el.insertAfter === insertAfter) el.insertAfter = key;
+        }
+      }
       next.ownFields.push(own);
       applyEdit(next);
       selectItem(key);
@@ -810,6 +819,15 @@ export function BuilderEditor({ formId }: { formId: string }) {
         hidden: false,
       };
       const next = clone(draft);
+      if (insertAfter !== null) {
+        for (const f of next.ownFields) {
+          if (f.insertAfter === insertAfter) f.insertAfter = id;
+        }
+        for (const existingEl of next.elements) {
+          if (existingEl.insertAfter === insertAfter)
+            existingEl.insertAfter = id;
+        }
+      }
       next.elements.push(el);
       applyEdit(next);
       selectItem(id);
@@ -817,10 +835,85 @@ export function BuilderEditor({ formId }: { formId: string }) {
     }
   };
 
+  const hasPageSections = useMemo(
+    () =>
+      !!resolved?.items.some(
+        (i) => i.kind === 'element' && isPageSectionType(i.element.type),
+      ),
+    [resolved],
+  );
+
+  const canAddFields = useMemo(() => {
+    if (!hasPageSections) return true;
+    if (!builder.selectedItemId || !resolved) return false;
+    const sel = resolved.items.find(
+      (i) => getItemId(i) === builder.selectedItemId,
+    );
+    if (!sel) return false;
+    if (sel.kind === 'field') return true;
+    return sel.element.type === 'form_section';
+  }, [hasPageSections, builder.selectedItemId, resolved]);
+
   const onAddClick = (item: PaletteItemDef) => {
     if (!form || !draft) return;
-    // click-to-add: add after selected item if any, else at end
-    const after = builder.selectedItemId ?? null;
+    let after: string | null = builder.selectedItemId ?? null;
+
+    if (item.kind === 'field') {
+      if (!canAddFields) {
+        toast.info('Select the Embedded Form Section first to add fields.');
+        return;
+      }
+      if (resolved) {
+        const selectedIsField =
+          !!after &&
+          resolved.items.some(
+            (i) => i.kind === 'field' && i.field.key === after,
+          );
+        if (!selectedIsField) {
+          const formSecIdx = resolved.items.findIndex(
+            (i) => i.kind === 'element' && i.element.type === 'form_section',
+          );
+          if (formSecIdx !== -1) {
+            let anchorId = getItemId(resolved.items[formSecIdx]);
+            for (let i = formSecIdx + 1; i < resolved.items.length; i++) {
+              const cur = resolved.items[i];
+              if (cur.kind === 'field') {
+                anchorId = cur.field.key;
+              } else {
+                break;
+              }
+            }
+            after = anchorId;
+          }
+        }
+      }
+    } else if (item.kind === 'element' && resolved && after) {
+      // Never anchor a page element/section inside the middle of form fields;
+      // advance to the last contiguous field of the current form block.
+      const selectedIdx = resolved.items.findIndex(
+        (i) => getItemId(i) === after,
+      );
+      if (selectedIdx !== -1) {
+        const selItem = resolved.items[selectedIdx];
+        if (
+          selItem.kind === 'field' ||
+          (selItem.kind === 'element' &&
+            selItem.element.type === 'form_section')
+        ) {
+          let lastFormItemId = after;
+          for (let i = selectedIdx + 1; i < resolved.items.length; i++) {
+            const cur = resolved.items[i];
+            if (cur.kind === 'field') {
+              lastFormItemId = cur.field.key;
+            } else {
+              break;
+            }
+          }
+          after = lastFormItemId;
+        }
+      }
+    }
+
     addPaletteItem(item, after);
   };
 
@@ -986,54 +1079,20 @@ export function BuilderEditor({ formId }: { formId: string }) {
 
     let newIndex = targetIndex;
     if (oldIndex < newIndex) newIndex = newIndex - 1;
-    newIndex = Math.max(0, Math.min(resolved.items.length - 1, newIndex));
-    if (newIndex === oldIndex) {
+    const result = reorderResolvedItem({
+      draft,
+      resolved,
+      formId: form.id,
+      itemId: activeStr,
+      targetIndex: newIndex,
+    });
+    if (!result) {
       setAnnounce('Item position unchanged');
       return;
     }
-
-    const ids = resolved.items.map(getItemId);
-    const reordered = ids.slice();
-    reordered.splice(oldIndex, 1);
-    reordered.splice(newIndex, 0, activeStr);
-    const reorderedIndex = new Map(reordered.map((id, idx) => [id, idx]));
-    const next = clone(draft);
-
-    if (isOwnCanvasItem(activeItem, form.id)) {
-      // Re-sequence own elements & own fields in the new order so anchor resolution is deterministic
-      const ownElOrder = reordered.filter((id) =>
-        next.elements.some((e) => e.id === id),
-      );
-      next.elements.sort(
-        (a, b) =>
-          (reorderedIndex.get(a.id) ?? 0) - (reorderedIndex.get(b.id) ?? 0),
-      );
-      for (let i = 0; i < ownElOrder.length; i++) {
-        const el = next.elements.find((e) => e.id === ownElOrder[i]);
-        if (el) {
-          el.insertAfter = i === 0 ? START_ANCHOR : ownElOrder[i - 1];
-        }
-      }
-
-      next.ownFields.sort(
-        (a, b) =>
-          (reorderedIndex.get(a.key) ?? 0) - (reorderedIndex.get(b.key) ?? 0),
-      );
-      for (const f of next.ownFields) {
-        const posInAll = reorderedIndex.get(f.key) ?? 0;
-        f.insertAfter = posInAll <= 0 ? START_ANCHOR : reordered[posInAll - 1];
-      }
-    } else {
-      const pos = reordered.indexOf(activeStr);
-      const prevId = pos <= 0 ? START_ANCHOR : reordered[pos - 1];
-      next.positionOverrides = {
-        ...(next.positionOverrides ?? {}),
-        [activeStr]: prevId,
-      };
-    }
-    applyEdit(next);
+    applyEdit(result.nextDraft);
     setAnnounce(
-      `Moved ${resolvedItemLabel(activeItem)} to position ${newIndex + 1} of ${resolved.items.length}`,
+      `Moved ${resolvedItemLabel(result.activeItem)} to position ${result.newIndex + 1} of ${resolved.items.length}`,
     );
   };
 
@@ -1045,48 +1104,15 @@ export function BuilderEditor({ formId }: { formId: string }) {
       direction === 'up'
         ? Math.max(0, oldIndex - 1)
         : Math.min(resolved.items.length - 1, oldIndex + 1);
-    if (newIndex === oldIndex) return;
-    const activeItem = resolved.items[oldIndex];
-    if (activeItem.kind === 'field' && activeItem.field.locked) return;
-    if (activeItem.kind === 'element' && activeItem.locked) return;
-
-    const ids = resolved.items.map(getItemId);
-    const reordered = ids.slice();
-    reordered.splice(oldIndex, 1);
-    reordered.splice(newIndex, 0, id);
-    const reorderedIndex = new Map(reordered.map((x, idx) => [x, idx]));
-    const next = clone(draft);
-
-    if (isOwnCanvasItem(activeItem, form.id)) {
-      const ownElOrder = reordered.filter((x) =>
-        next.elements.some((e) => e.id === x),
-      );
-      next.elements.sort(
-        (a, b) =>
-          (reorderedIndex.get(a.id) ?? 0) - (reorderedIndex.get(b.id) ?? 0),
-      );
-      for (let i = 0; i < ownElOrder.length; i++) {
-        const el = next.elements.find((e) => e.id === ownElOrder[i]);
-        if (el) {
-          el.insertAfter = i === 0 ? START_ANCHOR : ownElOrder[i - 1];
-        }
-      }
-      next.ownFields.sort(
-        (a, b) =>
-          (reorderedIndex.get(a.key) ?? 0) - (reorderedIndex.get(b.key) ?? 0),
-      );
-      for (const f of next.ownFields) {
-        const posInAll = reorderedIndex.get(f.key) ?? 0;
-        f.insertAfter = posInAll <= 0 ? START_ANCHOR : reordered[posInAll - 1];
-      }
-    } else {
-      const prevId = newIndex <= 0 ? START_ANCHOR : reordered[newIndex - 1];
-      next.positionOverrides = {
-        ...(next.positionOverrides ?? {}),
-        [id]: prevId,
-      };
-    }
-    applyEdit(next);
+    const result = reorderResolvedItem({
+      draft,
+      resolved,
+      formId: form.id,
+      itemId: id,
+      targetIndex: newIndex,
+    });
+    if (!result) return;
+    applyEdit(result.nextDraft);
   };
 
   const updateOwnField = (
@@ -1710,13 +1736,13 @@ export function BuilderEditor({ formId }: { formId: string }) {
             </Button>
             <Button
               type="button"
-              className="h-10 gap-2 bg-[#5945F5] text-white hover:bg-[#4A39D6]"
+              className="h-10 gap-2 bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
               onClick={() => void startPublish()}
               disabled={
                 !hasDraftToPublish || builder.autosaveStatus === 'saving'
               }
             >
-              Save & Publish
+              Save &amp; Publish
             </Button>
             <Button
               type="button"
@@ -1804,11 +1830,25 @@ export function BuilderEditor({ formId }: { formId: string }) {
           autoScroll={{ threshold: { x: 0.15, y: 0.15 } }}
         >
           <div className="flex h-full min-h-0 min-w-0 flex-1 items-stretch gap-3 overflow-hidden p-3 md:gap-4 md:p-4">
-            <div className="flex h-full min-h-0 w-[260px] shrink-0 flex-col overflow-hidden xl:w-[270px]">
+            <div className="flex h-full min-h-0 w-[248px] shrink-0 flex-col overflow-hidden xl:w-[268px]">
               <BuilderPalette
                 items={PALETTE_ITEMS}
                 existingFieldKeys={existingFieldKeys}
+                canAddFields={canAddFields}
+                hideFormFields={hasPageSections}
                 onAdd={onAddClick}
+                canvasItems={resolved?.items ?? []}
+                selectedId={builder.selectedItemId}
+                onSelectCanvasItem={(id) => {
+                  selectItem(id);
+                  requestAnimationFrame(() => {
+                    document
+                      .querySelector(
+                        `[data-canvas-item-id="${CSS.escape(id)}"]`,
+                      )
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  });
+                }}
               />
             </div>
 
@@ -1849,7 +1889,7 @@ export function BuilderEditor({ formId }: { formId: string }) {
               />
             </div>
 
-            <div className="hidden h-full min-h-0 w-[290px] shrink-0 flex-col overflow-hidden xl:flex xl:w-[320px]">
+            <div className="hidden h-full min-h-0 w-[300px] shrink-0 flex-col overflow-hidden xl:flex xl:w-[340px]">
               <BuilderPropertiesPanel
                 form={form}
                 draft={draft}
@@ -1877,6 +1917,9 @@ export function BuilderEditor({ formId }: { formId: string }) {
                 isRoot={!form.parentFormId}
                 onRenameForm={(name) => void renameForm(name)}
                 onRenameFamily={(name) => void renameFamily(name)}
+                paletteItems={PALETTE_ITEMS}
+                existingFieldKeys={existingFieldKeys}
+                onAddFormField={onAddClick}
               />
             </div>
           </div>
@@ -1934,6 +1977,9 @@ export function BuilderEditor({ formId }: { formId: string }) {
               isRoot={!form.parentFormId}
               onRenameForm={(name) => void renameForm(name)}
               onRenameFamily={(name) => void renameFamily(name)}
+              paletteItems={PALETTE_ITEMS}
+              existingFieldKeys={existingFieldKeys}
+              onAddFormField={onAddClick}
             />
           </div>
         </SheetContent>

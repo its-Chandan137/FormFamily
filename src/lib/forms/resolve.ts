@@ -85,6 +85,13 @@ function applyOverridesAndLocks(
         if (override.helpText !== undefined) field.helpText = override.helpText;
         if (override.required !== undefined) field.required = override.required;
         if (override.hidden !== undefined) field.hidden = override.hidden;
+        if (override.options !== undefined)
+          field.options = [...override.options];
+        if (override.defaultValue !== undefined)
+          field.defaultValue = override.defaultValue;
+        if (override.colSpan !== undefined) field.colSpan = override.colSpan;
+        if (override.validation !== undefined)
+          field.validation = { ...override.validation };
         if (override.optionLayout !== undefined)
           field.optionLayout = override.optionLayout;
         if (override.visibilityCondition !== undefined) {
@@ -118,6 +125,8 @@ function ownFieldToResolved(
     placeholder: field.placeholder,
     helpText: field.helpText,
     options: field.options ? [...field.options] : undefined,
+    defaultValue: field.defaultValue,
+    colSpan: field.colSpan,
     optionLayout: field.optionLayout,
     validation: field.validation ? { ...field.validation } : undefined,
     required: field.required,
@@ -270,6 +279,23 @@ export function resolveForm(
   settings.layoutColumns = leafSettings?.layoutColumns;
   settings.mobileLayoutColumns = leafSettings?.mobileLayoutColumns;
   settings.formWidth = leafSettings?.formWidth;
+
+  // When a page has an Embedded Form Section (`form_section`), keep all form
+  // fields grouped immediately after it (preserving their relative order) so
+  // page sections never split form fields on the canvas.
+  const formSecNode = nodes.find(
+    (n) => n.kind === 'element' && n.element.type === 'form_section',
+  );
+  if (formSecNode) {
+    const fieldNodes = nodes.filter((n) => n.kind === 'field');
+    const elementNodes = nodes.filter((n) => n.kind === 'element');
+    const secIdx = elementNodes.findIndex((n) => n.id === formSecNode.id);
+    nodes = [
+      ...elementNodes.slice(0, secIdx + 1),
+      ...fieldNodes,
+      ...elementNodes.slice(secIdx + 1),
+    ];
+  }
 
   return {
     formId: leafFormId,

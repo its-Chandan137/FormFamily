@@ -5,18 +5,22 @@ import {
   Award,
   BarChart3,
   Check,
+  CheckCircle2,
   Clock,
   DollarSign,
   ExternalLink,
+  GraduationCap,
   Heart,
   Minus,
   Play,
   Plus,
   Quote,
   ShieldCheck,
+  Users,
   X,
 } from 'lucide-react';
 import type { AnimationStyle, FormSettings, LayoutElement } from '@/types';
+import { getSectionAppearanceStyle } from '@/lib/builder/sectionStyles';
 import { cn } from '@/lib/utils';
 
 function animationClass(style?: AnimationStyle): string {
@@ -130,7 +134,7 @@ function arr<T = Record<string, unknown>>(val: unknown): T[] {
 }
 
 function PillarIcon({ icon }: { icon: string }) {
-  const cls = 'size-10 text-white';
+  const cls = 'size-12 text-white';
   switch (icon) {
     case 'clock':
       return <Clock className={cls} strokeWidth={1.5} />;
@@ -140,6 +144,14 @@ function PillarIcon({ icon }: { icon: string }) {
       return <DollarSign className={cls} strokeWidth={1.5} />;
     case 'chart':
       return <BarChart3 className={cls} strokeWidth={1.5} />;
+    case 'graduation':
+      return <GraduationCap className={cls} strokeWidth={1.5} />;
+    case 'users':
+      return <Users className={cls} strokeWidth={1.5} />;
+    case 'check':
+      return <CheckCircle2 className={cls} strokeWidth={1.5} />;
+    case 'shield':
+      return <ShieldCheck className={cls} strokeWidth={1.5} />;
     default:
       return <Award className={cls} strokeWidth={1.5} />;
   }
@@ -153,6 +165,14 @@ function StatIcon({ icon, accent }: { icon: string; accent: string }) {
       return <BarChart3 className={cls} style={style} strokeWidth={1.75} />;
     case 'dollar':
       return <DollarSign className={cls} style={style} strokeWidth={1.75} />;
+    case 'graduation':
+      return <GraduationCap className={cls} style={style} strokeWidth={1.75} />;
+    case 'users':
+      return <Users className={cls} style={style} strokeWidth={1.75} />;
+    case 'clock':
+      return <Clock className={cls} style={style} strokeWidth={1.75} />;
+    case 'check':
+      return <CheckCircle2 className={cls} style={style} strokeWidth={1.75} />;
     default:
       return <Award className={cls} style={style} strokeWidth={1.75} />;
   }
@@ -190,14 +210,19 @@ export function PageSectionRenderer({
         return (
           <header
             className={cn(
-              'w-full border-b border-black/5 px-6 py-6',
+              'w-full border-b border-black/5 px-6 py-4',
               bgStyle === 'white' && 'bg-white',
-              bgStyle === 'light-gradient' &&
-                'bg-gradient-to-b from-white via-[#f5f6f8] to-[#e6e8ec]',
               bgStyle === 'dark' && 'text-white',
             )}
             style={
-              bgStyle === 'dark' ? { backgroundColor: primary } : undefined
+              bgStyle === 'dark'
+                ? { backgroundColor: primary }
+                : bgStyle === 'light-gradient'
+                  ? {
+                      background:
+                        'linear-gradient(to bottom, #ffffff 0%, rgba(188, 190, 192, 0.3) 100%)',
+                    }
+                  : undefined
             }
           >
             <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-4">
@@ -205,7 +230,7 @@ export function PageSectionRenderer({
                 <SafeImage
                   src={logoUrl}
                   alt={brandName}
-                  className="h-14 w-auto object-contain"
+                  className="h-16 w-auto object-contain sm:h-20"
                   fallback={
                     <div className="flex items-center gap-3">
                       <div
@@ -297,7 +322,7 @@ export function PageSectionRenderer({
                   <SafeImage
                     src={badgeUrl}
                     alt={badgeText || 'Program Badge'}
-                    className="h-28 w-auto object-contain drop-shadow-md"
+                    className="h-32 w-auto object-contain drop-shadow-md sm:h-36"
                     fallback={
                       badgeText ? (
                         <div className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-4 py-1.5 text-xs font-semibold tracking-widest uppercase backdrop-blur-sm">
@@ -353,7 +378,11 @@ export function PageSectionRenderer({
                   key={`${link.label ?? idx}-${idx}`}
                   href={link.href || '#'}
                   className="rounded px-4 py-2 text-center text-xs font-bold tracking-wider text-white uppercase transition hover:brightness-110"
-                  style={{ backgroundColor: accent }}
+                  style={{
+                    backgroundColor: accent,
+                    fontFamily:
+                      "var(--font-open-sans), 'Open Sans', sans-serif",
+                  }}
                 >
                   {link.label || `Link ${idx + 1}`}
                 </a>
@@ -376,6 +405,7 @@ export function PageSectionRenderer({
           tone === 'dark' ? primary : '#f3f4f6',
         );
         const bgImg = str(p.backgroundImageUrl);
+        const overlayColor = str(p.overlayColor, bg);
         const overlayOpacity = num(p.overlayOpacity, 0.8);
         const isDark = tone === 'dark';
 
@@ -400,7 +430,10 @@ export function PageSectionRenderer({
             {bgImg ? (
               <div
                 className="absolute inset-0"
-                style={{ backgroundColor: bg, opacity: overlayOpacity }}
+                style={{
+                  backgroundColor: overlayColor,
+                  opacity: overlayOpacity,
+                }}
                 aria-hidden
               />
             ) : null}
@@ -454,6 +487,7 @@ export function PageSectionRenderer({
         const imagePosition = str(p.imagePosition, 'left');
         const imageUrl = str(p.imageUrl);
         const imageAlt = str(p.imageAlt, 'Feature image');
+        const bgImg = str(p.backgroundImageUrl);
         const eyebrow = str(p.eyebrow);
         const heading = str(p.heading);
         const leadText = str(p.leadText);
@@ -490,8 +524,20 @@ export function PageSectionRenderer({
         );
 
         const contentBlock = (
-          <div className="flex flex-col justify-center bg-white px-8 py-12 md:px-12 md:py-14">
-            <div className="space-y-4">
+          <div className="relative flex flex-col justify-center overflow-hidden bg-white px-8 py-12 md:px-12 md:py-14">
+            {bgImg ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={bgImg}
+                  alt=""
+                  className="absolute inset-0 h-full w-full object-cover"
+                  aria-hidden
+                />
+                <div className="absolute inset-0 bg-white/50" aria-hidden />
+              </>
+            ) : null}
+            <div className="relative z-10 space-y-4">
               {eyebrow ? (
                 <span
                   className="inline-block rounded-sm px-3 py-1 text-xs font-bold tracking-widest text-white uppercase"
@@ -644,10 +690,23 @@ export function PageSectionRenderer({
         const attribution = str(p.attribution);
         const imageUrl = str(p.imageUrl);
         const imageAlt = str(p.imageAlt, 'Testimonial');
+        const bgImg = str(p.backgroundImageUrl);
 
         return (
-          <section className="w-full bg-gradient-to-br from-[#eef3f9] via-white to-[#e6edf6] px-6 py-14">
-            <div className="mx-auto max-w-6xl space-y-10">
+          <section className="relative w-full overflow-hidden bg-gradient-to-br from-[#eef3f9] via-white to-[#e6edf6] px-6 py-14">
+            {bgImg ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={bgImg}
+                  alt=""
+                  className="absolute inset-0 h-full w-full object-cover"
+                  aria-hidden
+                />
+                <div className="absolute inset-0 bg-white/50" aria-hidden />
+              </>
+            ) : null}
+            <div className="relative z-10 mx-auto max-w-6xl space-y-10">
               {eyebrowHeading ? (
                 <div className="space-y-2 text-center">
                   <h2
@@ -710,6 +769,7 @@ export function PageSectionRenderer({
         const overlayOpacity = num(p.overlayOpacity, 0.72);
         const pillars = arr<{
           icon?: string;
+          iconUrl?: string;
           title?: string;
           description?: string;
         }>(p.pillars);
@@ -762,10 +822,18 @@ export function PageSectionRenderer({
                 {pillars.map((pillar, idx) => (
                   <div
                     key={idx}
-                    className="flex flex-col items-center gap-3 rounded-lg bg-white/10 px-6 py-7 backdrop-blur-xs"
+                    className="flex flex-col items-center gap-3 px-6 py-4"
                   >
-                    <PillarIcon icon={pillar.icon || 'award'} />
-                    <h3 className="text-base font-bold tracking-wider uppercase">
+                    {pillar.iconUrl ? (
+                      <SafeImage
+                        src={pillar.iconUrl}
+                        alt={pillar.title || 'Pillar icon'}
+                        className="size-24 object-contain"
+                      />
+                    ) : (
+                      <PillarIcon icon={pillar.icon || 'award'} />
+                    )}
+                    <h3 className="text-lg font-bold tracking-wider uppercase">
                       {pillar.title}
                     </h3>
                     {pillar.description ? (
@@ -788,6 +856,7 @@ export function PageSectionRenderer({
         const introColor = str(p.introColor, primary);
         const stats = arr<{
           icon?: string;
+          iconUrl?: string;
           value?: string;
           description?: string;
         }>(p.stats);
@@ -823,9 +892,20 @@ export function PageSectionRenderer({
               {stats.map((stat, idx) => (
                 <div
                   key={idx}
-                  className="flex flex-col items-center justify-center space-y-3 border-t border-slate-200/80 bg-[#f7f7f7] p-8 text-center sm:border-t-0 sm:border-l"
+                  className={cn(
+                    'flex flex-col items-center justify-center space-y-3 border-t border-slate-200/80 p-8 text-center sm:border-t-0 sm:border-l',
+                    idx % 2 === 1 ? 'bg-[#f2f2f2]' : 'bg-[#f7f7f7]',
+                  )}
                 >
-                  <StatIcon icon={stat.icon || 'award'} accent={primary} />
+                  {stat.iconUrl ? (
+                    <SafeImage
+                      src={stat.iconUrl}
+                      alt={stat.value || 'Stat icon'}
+                      className="h-14 w-auto object-contain"
+                    />
+                  ) : (
+                    <StatIcon icon={stat.icon || 'award'} accent={primary} />
+                  )}
                   <div
                     className="text-4xl font-extrabold tracking-tight"
                     style={{ color: primary }}
@@ -846,13 +926,38 @@ export function PageSectionRenderer({
         const heading = str(p.heading);
         const subtitle = str(p.subtitle);
         const bannerImageUrl = str(p.bannerImageUrl);
+        const bgImg = str(p.backgroundImageUrl);
         const logos = arr<{ name?: string; imageUrl?: string; href?: string }>(
           p.logos,
         );
+        const visibleLogos = logos.filter(
+          (l) => Boolean(l.imageUrl?.trim()) || Boolean(l.name?.trim()),
+        );
+        const hasLogoImages = visibleLogos.some((l) =>
+          Boolean(l.imageUrl?.trim()),
+        );
+        const showBanner = Boolean(bannerImageUrl) && !hasLogoImages;
+        const showLogosGrid = !showBanner && visibleLogos.length > 0;
+        const logoRows: (typeof visibleLogos)[] = [];
+        for (let i = 0; i < visibleLogos.length; i += 6) {
+          logoRows.push(visibleLogos.slice(i, i + 6));
+        }
 
         return (
-          <section className="w-full border-y border-slate-100 bg-white px-6 py-12 text-center">
-            <div className="mx-auto max-w-5xl space-y-6">
+          <section className="relative w-full overflow-hidden border-y border-slate-100 bg-white px-6 py-12 text-center">
+            {bgImg ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={bgImg}
+                  alt=""
+                  className="absolute inset-0 h-full w-full object-cover"
+                  aria-hidden
+                />
+                <div className="absolute inset-0 bg-white/50" aria-hidden />
+              </>
+            ) : null}
+            <div className="relative z-10 mx-auto max-w-6xl space-y-6">
               {heading ? (
                 <h3
                   className="text-xl font-bold tracking-wider uppercase"
@@ -864,31 +969,49 @@ export function PageSectionRenderer({
               {subtitle ? (
                 <p className="text-sm text-slate-600">{subtitle}</p>
               ) : null}
-              {bannerImageUrl ? (
+              {showBanner ? (
                 <SafeImage
                   src={bannerImageUrl}
                   alt={heading || 'Sponsors'}
                   className="mx-auto max-h-24 w-auto object-contain"
                 />
-              ) : (
-                <div className="flex flex-wrap items-center justify-center gap-6 pt-2">
-                  {logos.map((logo, idx) => (
+              ) : null}
+              {showLogosGrid ? (
+                <div className="space-y-6 pt-2">
+                  {logoRows.map((row, rowIdx) => (
                     <div
-                      key={idx}
-                      className="flex min-w-[160px] items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-5 py-3 text-sm font-semibold text-slate-700"
+                      key={rowIdx}
+                      className={cn(
+                        'flex items-center justify-center gap-6',
+                        isMobile
+                          ? 'flex-wrap'
+                          : 'flex-wrap md:flex-nowrap md:gap-8',
+                      )}
                     >
-                      <SafeImage
-                        src={logo.imageUrl}
-                        alt={logo.name || 'Sponsor'}
-                        className="h-10 w-auto object-contain"
-                        fallback={
-                          <span>{logo.name || `Sponsor ${idx + 1}`}</span>
-                        }
-                      />
+                      {row.map((logo, idx) => (
+                        <div
+                          key={idx}
+                          className={cn(
+                            'flex items-center justify-center',
+                            !isMobile && 'md:min-w-0 md:flex-1',
+                          )}
+                        >
+                          <SafeImage
+                            src={logo.imageUrl}
+                            alt={logo.name || 'Sponsor'}
+                            className="h-16 w-auto max-w-full object-contain sm:h-20"
+                            fallback={
+                              <span className="rounded-lg border border-slate-200/80 bg-white/90 px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-xs">
+                                {logo.name || `Sponsor ${rowIdx * 6 + idx + 1}`}
+                              </span>
+                            }
+                          />
+                        </div>
+                      ))}
                     </div>
                   ))}
                 </div>
-              )}
+              ) : null}
             </div>
           </section>
         );
@@ -901,6 +1024,7 @@ export function PageSectionRenderer({
           p.backgroundColor,
           tone === 'dark' ? primary : '#f3f4f6',
         );
+        const bgImg = str(p.backgroundImageUrl);
         const isDark = tone === 'dark';
         const columns = arr<{
           heading?: string;
@@ -916,14 +1040,33 @@ export function PageSectionRenderer({
           <section
             id={anchorId || undefined}
             className={cn(
-              'w-full px-6 py-14',
+              'relative w-full overflow-hidden px-6 py-14',
               isDark ? 'text-white' : 'text-slate-800',
             )}
             style={{ backgroundColor: bg }}
           >
+            {bgImg ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={bgImg}
+                  alt=""
+                  className="absolute inset-0 h-full w-full object-cover"
+                  aria-hidden
+                />
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    backgroundColor: isDark ? primary : '#ffffff',
+                    opacity: 0.5,
+                  }}
+                  aria-hidden
+                />
+              </>
+            ) : null}
             <div
               className={cn(
-                'mx-auto grid max-w-6xl gap-10',
+                'relative z-10 mx-auto grid max-w-6xl gap-10',
                 isMobile ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2',
               )}
             >
@@ -964,9 +1107,11 @@ export function PageSectionRenderer({
                             isDark ? 'text-white/85' : 'text-slate-700',
                           )}
                         >
-                          {blk.bullets.map((item, iIdx) => (
-                            <li key={iIdx}>{item}</li>
-                          ))}
+                          {blk.bullets
+                            .filter((item) => item.trim().length > 0)
+                            .map((item, iIdx) => (
+                              <li key={iIdx}>{item}</li>
+                            ))}
                         </ul>
                       ) : null}
                     </div>
@@ -1067,9 +1212,11 @@ export function PageSectionRenderer({
                           {item.intro ? <p>{item.intro}</p> : null}
                           {item.bullets && item.bullets.length > 0 ? (
                             <ul className="list-disc space-y-1 pl-5">
-                              {item.bullets.map((b, bIdx) => (
-                                <li key={bIdx}>{b}</li>
-                              ))}
+                              {item.bullets
+                                .filter((b) => b.trim().length > 0)
+                                .map((b, bIdx) => (
+                                  <li key={bIdx}>{b}</li>
+                                ))}
                             </ul>
                           ) : null}
                         </div>
@@ -1216,19 +1363,23 @@ export function PageSectionRenderer({
                 ) : null}
               </div>
               {badges.length > 0 ? (
-                <div className="flex flex-wrap items-center gap-4">
+                <div className="flex flex-wrap items-center gap-6">
                   {badges.map((badge, idx) => (
                     <a
                       key={idx}
                       href={badge.href || '#'}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center gap-2 rounded-lg border border-white/25 bg-white/10 px-4 py-3 text-xs font-semibold text-white backdrop-blur-xs transition hover:bg-white/20"
+                      className={cn(
+                        'flex items-center gap-2 transition hover:opacity-90',
+                        !badge.imageUrl &&
+                          'rounded-lg border border-white/25 bg-white/10 px-4 py-3 text-xs font-semibold text-white backdrop-blur-xs hover:bg-white/20',
+                      )}
                     >
                       <SafeImage
                         src={badge.imageUrl}
                         alt={badge.label || 'Trust badge'}
-                        className="h-14 w-auto object-contain"
+                        className="h-24 w-auto object-contain drop-shadow-md"
                         fallback={
                           <span className="flex items-center gap-2">
                             <ShieldCheck className="size-5" />
@@ -1248,6 +1399,9 @@ export function PageSectionRenderer({
       case 'site_footer': {
         const brandName = str(p.brandName, settings.companyName || 'Brand');
         const logoUrl = str(p.logoUrl);
+        const watermarkUrl = str(p.watermarkUrl);
+        const footerBg = str(p.backgroundColor, '#313233');
+        const copyrightBg = str(p.copyrightBackgroundColor, '#1F1F1F');
         const addressLines = arr<string>(p.addressLines);
         const links = arr<{ label?: string; href?: string }>(p.links);
         const newsletterHeading = str(p.newsletterHeading, 'JOIN OUR MISSION');
@@ -1255,10 +1409,22 @@ export function PageSectionRenderer({
         const copyrightText = str(p.copyrightText);
 
         return (
-          <footer className="w-full bg-[#333333] text-slate-300">
+          <footer
+            className="relative w-full overflow-hidden text-[#CCCCCC]"
+            style={{ backgroundColor: footerBg }}
+          >
+            {watermarkUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={watermarkUrl}
+                alt=""
+                aria-hidden
+                className="pointer-events-none absolute top-1/2 left-1/2 h-72 w-auto -translate-x-1/2 -translate-y-1/2 object-contain opacity-15"
+              />
+            ) : null}
             <div
               className={cn(
-                'mx-auto grid max-w-6xl gap-8 px-6 py-12',
+                'relative z-10 mx-auto grid max-w-6xl gap-8 px-6 py-12',
                 isMobile
                   ? 'grid-cols-1'
                   : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4',
@@ -1278,9 +1444,11 @@ export function PageSectionRenderer({
               </div>
               <div className="space-y-1.5 text-xs leading-relaxed">
                 <div className="font-semibold text-white">{brandName}</div>
-                {addressLines.map((line, idx) => (
-                  <div key={idx}>{line}</div>
-                ))}
+                {addressLines
+                  .filter((line) => line.trim().length > 0)
+                  .map((line, idx) => (
+                    <div key={idx}>{line}</div>
+                  ))}
               </div>
               <div className="divide-y divide-white/10 text-xs">
                 {links.map((link, idx) => (
@@ -1334,7 +1502,10 @@ export function PageSectionRenderer({
               </div>
             </div>
             {copyrightText ? (
-              <div className="border-t border-white/10 px-6 py-4 text-center text-[11px] text-slate-400">
+              <div
+                className="relative z-10 border-t border-white/10 px-6 py-4 text-center text-[11px] text-[#adadad]"
+                style={{ backgroundColor: copyrightBg }}
+              >
                 {copyrightText}
               </div>
             ) : null}
@@ -1349,7 +1520,37 @@ export function PageSectionRenderer({
 
   const content = renderInner();
   if (!content) return null;
-  if (element.type === 'sticky_nav') return <>{content}</>;
+
+  const appearanceStyle = getSectionAppearanceStyle(p, settings);
+  const hasCustomBg = Boolean(
+    typeof p.sectionBgColor === 'string' && p.sectionBgColor.trim(),
+  );
+  const hasCustomText = Boolean(
+    typeof p.sectionTextColor === 'string' && p.sectionTextColor.trim(),
+  );
+  const hasCustomFontSize = Boolean(
+    typeof p.sectionFontSize === 'string' && p.sectionFontSize.trim(),
+  );
+  const hasCustomFontStyle = Boolean(
+    typeof p.sectionFontStyle === 'string' && p.sectionFontStyle.trim(),
+  );
+
+  const styledContent = (
+    <div
+      style={appearanceStyle}
+      className={cn(
+        hasCustomBg && '[&>*]:!bg-transparent [&>*]:!bg-none',
+        hasCustomText && '[&_*]:!text-inherit',
+        hasCustomFontSize && '[&_li]:!text-[1em] [&_p]:!text-[1em]',
+        hasCustomFontStyle &&
+          '[&_*]:!font-[inherit] [&_*]:![font-style:inherit]',
+      )}
+    >
+      {content}
+    </div>
+  );
+
+  if (element.type === 'sticky_nav') return styledContent;
 
   return (
     <AnimatedSection
@@ -1359,7 +1560,7 @@ export function PageSectionRenderer({
         element.type === 'page_header' || element.type === 'hero_banner'
       }
     >
-      {content}
+      {styledContent}
     </AnimatedSection>
   );
 }

@@ -47,7 +47,7 @@ export function createJsocLandingPageContent(): FormContent {
       {
         brandName: 'Gratitude Initiative',
         tagline: 'Military Child Education Programs',
-        logoUrl: '/images/jsoc/gi-logo.svg',
+        logoUrl: '/images/jsoc/gi-military-badge.png',
         backgroundStyle: 'light-gradient',
         ctaLabel: '',
         ctaHref: '#apply',
@@ -59,15 +59,15 @@ export function createJsocLandingPageContent(): FormContent {
       'hero_banner',
       'Hero Banner',
       {
-        badgeUrl: '/images/jsoc/gi-crest.svg',
+        badgeUrl: '/images/jsoc/gi-military-program-badge.png',
         badgeText: 'MILITARY CHILD EDUCATION PROGRAMS',
         heading: 'CALLING ALL JSOC FAMILIES WITH MIDDLE & HIGH SCHOOL STUDENTS',
         body: 'Gratitude Initiative (GI) is now accepting applications for our one-of-a-kind college and career prep program for students in grades 8-12. Our proven program is provided at no cost to qualified military and veteran families thanks to our great donors.',
         ctaLabel: 'GET STARTED',
         ctaHref: '#apply',
-        backgroundImageUrl: '/images/jsoc/hero-students.svg',
+        backgroundImageUrl: '/images/jsoc/hero-bg.jpg',
         overlayColor: '#252b69',
-        overlayOpacity: 0.82,
+        overlayOpacity: 0.8,
         textAlign: 'center',
       },
       'jsoc_header',
@@ -100,6 +100,9 @@ export function createJsocLandingPageContent(): FormContent {
         body: 'Gratitude Initiative is a non-profit that focuses specifically on helping military and veteran teens achieve their college and career dreams. As part of GI, you’ll receive the most comprehensive college and career counseling, SAT/ACT test prep, and financial aid counseling program available today.',
         tone: 'light',
         backgroundColor: '#f4f5f7',
+        backgroundImageUrl: '/images/jsoc/gray-gradient-bg-2.jpg',
+        overlayColor: '#ffffff',
+        overlayOpacity: 0.5,
       },
       'jsoc_sticky_nav',
     ),
@@ -109,7 +112,7 @@ export function createJsocLandingPageContent(): FormContent {
       'Quick Facts Split',
       {
         imagePosition: 'left',
-        imageUrl: '/images/jsoc/hero-students.svg',
+        imageUrl: '/images/jsoc/students-smiling-program.jpg',
         imageAlt: 'Smiling military teens in program',
         eyebrow: 'QUICK FACTS',
         heading: 'GI COLLEGE SUCCESS ACADEMY PROGRAM',
@@ -150,8 +153,9 @@ export function createJsocLandingPageContent(): FormContent {
         quote:
           "THE CONSTANT SUPPORT I'VE RECEIVED DURING THE PROGRAM ALLOWED ME TO SUCCEED IN MY COLLEGE JOURNEY BEYOND WHAT I EVER IMAGINED.",
         attribution: 'Wyatt J. (Student)',
-        imageUrl: '/images/jsoc/campus-walkway.svg',
+        imageUrl: '/images/jsoc/enrollment-testimonial.jpg',
         imageAlt: 'Students sitting together on campus walkway',
+        backgroundImageUrl: '/images/jsoc/blue-gradient-bg.jpg',
       },
       'jsoc_quick_facts',
     ),
@@ -164,13 +168,28 @@ export function createJsocLandingPageContent(): FormContent {
           'OUR PROVEN APPROACH FOCUSES ON LONG-TERM SUCCESS FOR EVERY STUDENT',
         subtitle:
           'Focusing on the Right College, the Right Career, at the Right Price ensures students stay on track and graduate in four years.',
-        backgroundImageUrl: '/images/jsoc/graduation-caps.svg',
+        backgroundImageUrl: '/images/jsoc/proven-approach-bg.jpg',
         overlayColor: '#252b69',
-        overlayOpacity: 0.7,
+        overlayOpacity: 0.5,
         pillars: [
-          { icon: 'clock', title: 'SAVES TIME', description: '' },
-          { icon: 'heart', title: 'REDUCES STRESS', description: '' },
-          { icon: 'dollar', title: 'SAVES MONEY', description: '' },
+          {
+            icon: 'clock',
+            iconUrl: '/images/jsoc/icon-time.png',
+            title: 'SAVES TIMES',
+            description: '',
+          },
+          {
+            icon: 'heart',
+            iconUrl: '/images/jsoc/icon-reduces-stress.png',
+            title: 'REDUCES STRESS',
+            description: '',
+          },
+          {
+            icon: 'dollar',
+            iconUrl: '/images/jsoc/icon-money.png',
+            title: 'SAVES MONEY',
+            description: '',
+          },
         ],
       },
       'jsoc_testimonial_wyatt',
@@ -188,18 +207,21 @@ export function createJsocLandingPageContent(): FormContent {
         stats: [
           {
             icon: 'award',
+            iconUrl: '/images/jsoc/stat-college-choices.png',
             value: '96%',
             description:
               'of seniors were accepted into one or both of their top 2 college choices.',
           },
           {
             icon: 'chart',
+            iconUrl: '/images/jsoc/stat-program-helped.png',
             value: '100%',
             description:
               'of families said the program helped them save time and reduce stress in the home.',
           },
           {
             icon: 'dollar',
+            iconUrl: '/images/jsoc/stat-financial-aid.png',
             value: '$23,196',
             description:
               'average financial aid awarded per student each year by their college or university.',
@@ -216,11 +238,21 @@ export function createJsocLandingPageContent(): FormContent {
         heading: 'PROUD SPONSORS',
         subtitle:
           'GI’s College Success Academy Program is provided free of charge thanks to our grateful donors.',
-        bannerImageUrl: '/images/jsoc/sponsors-banner.svg',
+        bannerImageUrl: '',
+        backgroundImageUrl: '/images/jsoc/blue-gradient-bg.jpg',
         logos: [
-          { name: 'Gary Sinise Foundation' },
-          { name: 'Whataburger' },
-          { name: 'Texas A&M University' },
+          {
+            name: 'Gary Sinise Foundation',
+            imageUrl: '/images/jsoc/sponsor-gary-sinise.png',
+          },
+          {
+            name: 'Whataburger',
+            imageUrl: '/images/jsoc/sponsor-whataburger.png',
+          },
+          {
+            name: 'Texas A&M University',
+            imageUrl: '/images/jsoc/sponsor-texas-am.png',
+          },
         ],
       },
       'jsoc_stats',
@@ -233,8 +265,9 @@ export function createJsocLandingPageContent(): FormContent {
         quote:
           "AS WE PREPARE FOR ANOTHER MOVE, TO ANOTHER COUNTRY NO LESS, I CONTINUE TO COUNT MY BLESSINGS THAT WE CAN RELY ON YOUR GUIDANCE FOR OUR DAUGHTER AS SHE NAVIGATES HER SENIOR YEAR. TRULY, IT BRINGS ME COMFORT THAT WE WON'T BE ALONE OVER THERE.",
         attribution: 'Tabetha L. (Parent)',
-        imageUrl: '/images/jsoc/students-classroom.svg',
+        imageUrl: '/images/jsoc/student-in-class.jpg',
         imageAlt: 'Student in classroom',
+        backgroundImageUrl: '/images/jsoc/blue-gradient-bg.jpg',
       },
       'jsoc_sponsors',
     ),
@@ -267,10 +300,10 @@ export function createJsocLandingPageContent(): FormContent {
           'Poor Planning Leads to Costly Mistakes for Students and Families.',
         tone: 'dark',
         backgroundColor: '#252b69',
-        backgroundImageUrl: '/images/jsoc/hero-students.svg',
-        overlayOpacity: 0.82,
+        backgroundImageUrl: '/images/jsoc/hero-bg.jpg',
+        overlayOpacity: 0.8,
       },
-      'jsoc_form_section',
+      'student_grade',
     ),
     sec(
       'jsoc_costs_columns',
@@ -279,6 +312,7 @@ export function createJsocLandingPageContent(): FormContent {
       {
         tone: 'light',
         backgroundColor: '#f4f5f7',
+        backgroundImageUrl: '/images/jsoc/gray-gradient-bg-2.jpg',
         columns: [
           {
             heading:
@@ -381,8 +415,8 @@ export function createJsocLandingPageContent(): FormContent {
           'A proprietary approach to college and career success based on two decades of experience helping thousands of students.',
         tone: 'dark',
         backgroundColor: '#252b69',
-        backgroundImageUrl: '/images/jsoc/hero-students.svg',
-        overlayOpacity: 0.82,
+        backgroundImageUrl: '/images/jsoc/hero-bg.jpg',
+        overlayOpacity: 0.8,
       },
       'jsoc_mistakes_columns',
     ),
@@ -392,8 +426,9 @@ export function createJsocLandingPageContent(): FormContent {
       'College Success Academy Intro',
       {
         imagePosition: 'right',
-        imageUrl: '/images/jsoc/students-classroom.svg',
+        imageUrl: '/images/jsoc/teens-talking.jpg',
         imageAlt: 'Teens collaborating outdoors',
+        backgroundImageUrl: '/images/jsoc/gray-gradient-bg.jpg',
         eyebrow: '',
         heading: 'GI’S COLLEGE SUCCESS ACADEMY',
         leadText:
@@ -415,8 +450,9 @@ export function createJsocLandingPageContent(): FormContent {
         quote:
           'IT HAS BEEN GREAT HAVING A TEAM OF ADVISORS TO GUIDE US THROUGHOUT THE ENTIRE PROCESS AND TALK WITH ANY TIME WE NEEDED HELP.',
         attribution: 'Ethan (Student)',
-        imageUrl: '/images/jsoc/students-walking.svg',
+        imageUrl: '/images/jsoc/students-walking-light.jpg',
         imageAlt: 'High school students walking on campus',
+        backgroundImageUrl: '/images/jsoc/blue-gradient-bg.jpg',
       },
       'jsoc_academy_split',
     ),
@@ -426,7 +462,7 @@ export function createJsocLandingPageContent(): FormContent {
       'GI Families Receive (7 Features)',
       {
         imagePosition: 'left',
-        imageUrl: '/images/jsoc/campus-walkway.svg',
+        imageUrl: '/images/jsoc/gi-families-students.jpg',
         imageAlt: 'Smiling students',
         eyebrow: 'GI FAMILIES RECEIVE...',
         heading: 'A CUSTOMIZED PLAN AND EXPERT GUIDANCE EVERY STEP OF THE WAY',
@@ -551,8 +587,8 @@ export function createJsocLandingPageContent(): FormContent {
         ctaHref: '#apply',
         tone: 'dark',
         backgroundColor: '#252b69',
-        backgroundImageUrl: '/images/jsoc/hero-students.svg',
-        overlayOpacity: 0.82,
+        backgroundImageUrl: '/images/jsoc/hero-bg.jpg',
+        overlayOpacity: 0.8,
       },
       'jsoc_services_accordion',
     ),
@@ -566,18 +602,18 @@ export function createJsocLandingPageContent(): FormContent {
           'THE GRATITUDE INITIATIVE IS A 501(C)(3) TAX-EXEMPT NON-PROFIT ORGANIZATION. TAX ID 46-3306022',
         ctaLabel: 'DONATE NOW',
         ctaHref: 'https://gratitudeinitiative.org/donate/',
-        backgroundImageUrl: '/images/jsoc/graduation-caps.svg',
+        backgroundImageUrl: '/images/jsoc/graduation.jpg',
         overlayColor: '#414042',
-        overlayOpacity: 0.55,
+        overlayOpacity: 0.3,
         badges: [
           {
             label: 'Candid Platinum Transparency 2026',
-            imageUrl: '',
+            imageUrl: '/images/jsoc/candid-platinum-2026.svg',
             href: 'https://www.guidestar.org/profile/46-3306022',
           },
           {
             label: 'Charity Navigator Four-Star Rating 2026',
-            imageUrl: '',
+            imageUrl: '/images/jsoc/charity-navigator-2026.png',
             href: 'https://www.charitynavigator.org/ein/463306022',
           },
         ],
@@ -590,7 +626,10 @@ export function createJsocLandingPageContent(): FormContent {
       'Site Footer',
       {
         brandName: 'Gratitude Initiative',
-        logoUrl: '/images/jsoc/gi-logo.svg',
+        logoUrl: '/images/jsoc/gi-logo-white-footer.png',
+        watermarkUrl: '/images/jsoc/gi-star-footer.png',
+        backgroundColor: '#313233',
+        copyrightBackgroundColor: '#1F1F1F',
         addressLines: [
           '4601 Saint Amand Circle, Suite 101',
           'Fort Worth, TX 76126',
@@ -615,9 +654,15 @@ export function createJsocLandingPageContent(): FormContent {
   ];
 
   const ownFields: OwnField[] = [
-    f('service_member_first', "Service Member's First Name", 'text', null, {
-      placeholder: 'First',
-    }),
+    f(
+      'service_member_first',
+      "Service Member's First Name",
+      'text',
+      'jsoc_form_section',
+      {
+        placeholder: 'First',
+      },
+    ),
     f(
       'service_member_last',
       "Service Member's Last Name",
@@ -665,9 +710,10 @@ export function createJsocLandingPageContent(): FormContent {
       formWidth: 'full',
       primaryColor: '#252b69',
       secondaryColor: '#10165e',
-      accentColor: '#a52225',
+      accentColor: '#a3232d',
       fontFamily: 'exo',
       pageMode: 'page',
+      animationStyle: 'none',
     },
     ownFields,
     elements,
@@ -693,10 +739,10 @@ export function createLandingPageFromTemplate(opts: {
       'Top Brand Header',
       {
         brandName: brand,
-        tagline: 'Welcome to our program',
+        tagline: '',
         logoUrl: '',
         backgroundStyle: 'light-gradient',
-        ctaLabel: 'GET STARTED',
+        ctaLabel: '',
         ctaHref: '#apply',
       },
       START_ANCHOR,
@@ -707,10 +753,10 @@ export function createLandingPageFromTemplate(opts: {
       'Hero Banner',
       {
         badgeUrl: '',
-        badgeText: brand.toUpperCase(),
-        heading: brand.toUpperCase(),
-        body: 'Introduce your flagship program, mission, or offer here with a clear value proposition and call to action.',
-        ctaLabel: 'GET STARTED',
+        badgeText: '',
+        heading: '',
+        body: '',
+        ctaLabel: '',
         ctaHref: '#apply',
         backgroundImageUrl: '',
         overlayColor: opts.primaryColor,
@@ -726,11 +772,7 @@ export function createLandingPageFromTemplate(opts: {
       {
         backgroundColor: opts.secondaryColor,
         sticky: true,
-        links: [
-          { label: 'HIGHLIGHTS', href: '#highlights' },
-          { label: 'PROGRAM OVERVIEW', href: '#overview' },
-          { label: 'GET STARTED', href: '#apply' },
-        ],
+        links: [],
       },
       id('hero'),
     ),
@@ -742,16 +784,12 @@ export function createLandingPageFromTemplate(opts: {
         anchorId: 'highlights',
         imagePosition: 'left',
         imageUrl: '',
-        imageAlt: `${brand} overview`,
-        eyebrow: 'QUICK FACTS',
-        heading: `WHY CHOOSE ${brand.toUpperCase()}`,
-        bullets: [
-          'Step-by-step guided onboarding tailored to your goals.',
-          'Dedicated support from experienced specialists.',
-          'Transparent milestones and measurable results.',
-        ],
-        closingNote: 'Get started in just a few minutes.',
-        buttons: [{ label: 'APPLY NOW', href: '#apply' }],
+        imageAlt: '',
+        eyebrow: '',
+        heading: '',
+        bullets: [],
+        closingNote: '',
+        buttons: [],
       },
       id('sticky_nav'),
     ),
@@ -760,15 +798,15 @@ export function createLandingPageFromTemplate(opts: {
       'icon_pillars',
       'Key Benefits Pillars',
       {
-        heading: 'OUR PROVEN APPROACH FOCUSES ON LONG-TERM SUCCESS',
-        subtitle: 'Designed to save time, reduce stress, and deliver results.',
+        heading: '',
+        subtitle: '',
         backgroundImageUrl: '',
         overlayColor: opts.primaryColor,
         overlayOpacity: 0.85,
         pillars: [
-          { icon: 'clock', title: 'SAVES TIME', description: '' },
-          { icon: 'heart', title: 'REDUCES STRESS', description: '' },
-          { icon: 'dollar', title: 'MAXIMIZES VALUE', description: '' },
+          { icon: 'clock', title: '', description: '' },
+          { icon: 'heart', title: '', description: '' },
+          { icon: 'dollar', title: '', description: '' },
         ],
       },
       id('quick_facts'),
@@ -778,26 +816,14 @@ export function createLandingPageFromTemplate(opts: {
       'stats_grid',
       'Tangible Results Stats',
       {
-        introTitle: 'PROVEN RESULTS',
-        introBody: 'Key outcomes from our participants:',
-        introFootnote: '*Based on participant surveys.',
+        introTitle: '',
+        introBody: '',
+        introFootnote: '',
         introColor: opts.primaryColor,
         stats: [
-          {
-            icon: 'award',
-            value: '96%',
-            description: 'satisfaction across enrolled participants.',
-          },
-          {
-            icon: 'chart',
-            value: '100%',
-            description: 'reported saving time during the process.',
-          },
-          {
-            icon: 'dollar',
-            value: '4.9/5',
-            description: 'average program rating from families.',
-          },
+          { icon: 'award', value: '', description: '' },
+          { icon: 'chart', value: '', description: '' },
+          { icon: 'dollar', value: '', description: '' },
         ],
       },
       id('pillars'),
@@ -807,10 +833,10 @@ export function createLandingPageFromTemplate(opts: {
       'testimonial',
       'Featured Testimonial',
       {
-        quote: 'THE SUPPORT WE RECEIVED MADE ALL THE DIFFERENCE FROM DAY ONE.',
-        attribution: 'Alex M. (Participant)',
+        quote: '',
+        attribution: '',
         imageUrl: '',
-        imageAlt: 'Participant story',
+        imageAlt: '',
       },
       id('stats'),
     ),
@@ -820,11 +846,10 @@ export function createLandingPageFromTemplate(opts: {
       'Embedded Form (#apply)',
       {
         anchorId: 'apply',
-        heading: "LET'S GET STARTED",
+        heading: '',
         urgencyNote: '',
-        subheading: `Apply for ${brand}`,
-        introText:
-          'Complete the form below and click submit to receive your next steps.',
+        subheading: '',
+        introText: '',
         submitLabel: 'Submit',
         disclaimerText: '',
         contactEmail: '',
@@ -837,26 +862,10 @@ export function createLandingPageFromTemplate(opts: {
       'FAQ / Services Accordion',
       {
         anchorId: 'overview',
-        heading: 'FREQUENTLY ASKED QUESTIONS',
+        heading: '',
         tone: 'dark',
         backgroundColor: opts.primaryColor,
-        items: [
-          {
-            title: 'HOW DOES THE PROGRAM WORK?',
-            intro:
-              'Once you submit your details, our team reviews your application and sends your personalized onboarding steps.',
-            bullets: [
-              'Dedicated advisor support',
-              '24/7 access to your portal',
-            ],
-          },
-          {
-            title: 'WHO IS ELIGIBLE TO APPLY?',
-            intro:
-              'Review eligibility criteria and customize this section for your audience.',
-            bullets: ['Fast online registration', 'No hidden fees'],
-          },
-        ],
+        items: [],
       },
       id('form_section'),
     ),
@@ -867,32 +876,17 @@ export function createLandingPageFromTemplate(opts: {
       {
         brandName: brand,
         logoUrl: '',
-        addressLines: [
-          'Your Address Line 1',
-          'City, State ZIP',
-          'contact@example.org',
-        ],
-        links: [
-          { label: 'Highlights', href: '#highlights' },
-          { label: 'Overview', href: '#overview' },
-          { label: 'Apply Now', href: '#apply' },
-        ],
-        newsletterHeading: 'STAY CONNECTED',
+        addressLines: [],
+        links: [],
+        newsletterHeading: '',
         showNewsletter: true,
-        copyrightText: `© 2026 ${brand} | All rights reserved.`,
+        copyrightText: '',
       },
       id('accordion'),
     ),
   ];
 
-  const ownFields: OwnField[] = [
-    f('first_name', 'First Name', 'text', null, { placeholder: 'First' }),
-    f('last_name', 'Last Name', 'text', 'first_name', { placeholder: 'Last' }),
-    f('email', 'Email Address', 'email', 'last_name', {
-      placeholder: 'you@example.com',
-    }),
-    f('phone', 'Phone Number', 'phone', 'email', { required: false }),
-  ];
+  const ownFields: OwnField[] = [];
 
   return {
     settings: {

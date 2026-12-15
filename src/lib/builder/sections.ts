@@ -39,7 +39,7 @@ export const SECTION_REGISTRY: Record<ElementType, SectionMeta> = {
     category: 'page_section',
     defaultProps: {
       logoUrl: '',
-      brandName: 'Brand Name',
+      brandName: '',
       tagline: '',
       backgroundStyle: 'light-gradient',
       height: 'medium',
@@ -55,9 +55,9 @@ export const SECTION_REGISTRY: Record<ElementType, SectionMeta> = {
     defaultProps: {
       badgeUrl: '',
       badgeText: '',
-      heading: 'CALLING ALL FAMILIES TO TAKE THE NEXT STEP',
-      body: 'Introduce your flagship program or offer with a clear value proposition and direct call to action.',
-      ctaLabel: 'GET STARTED',
+      heading: '',
+      body: '',
+      ctaLabel: '',
       ctaHref: '#apply',
       backgroundImageUrl: '',
       overlayColor: '#252b69',
@@ -73,11 +73,7 @@ export const SECTION_REGISTRY: Record<ElementType, SectionMeta> = {
     defaultProps: {
       backgroundColor: '#10165e',
       sticky: true,
-      links: [
-        { label: 'CHALLENGES & RISKS', href: '#challenges' },
-        { label: 'PROGRAM OVERVIEW', href: '#overview' },
-        { label: 'GET STARTED', href: '#apply' },
-      ],
+      links: [],
     },
   },
   banner_cta: {
@@ -88,9 +84,9 @@ export const SECTION_REGISTRY: Record<ElementType, SectionMeta> = {
     category: 'page_section',
     defaultProps: {
       anchorId: '',
-      heading: 'PROVEN RESULTS. HAPPY PARENTS. SUCCESSFUL STUDENTS.',
+      heading: '',
       subtitle: '',
-      body: 'Add a concise mission statement or section introduction here.',
+      body: '',
       ctaLabel: '',
       ctaHref: '#apply',
       tone: 'light',
@@ -109,25 +105,14 @@ export const SECTION_REGISTRY: Record<ElementType, SectionMeta> = {
       anchorId: '',
       imagePosition: 'left',
       imageUrl: '',
-      imageAlt: 'Program highlights',
-      eyebrow: 'QUICK FACTS',
-      heading: 'PROGRAM OVERVIEW',
+      imageAlt: '',
+      eyebrow: '',
+      heading: '',
       leadText: '',
-      bullets: [
-        'Step-by-step guided roadmap tailored to your goals.',
-        'Unlimited access to dedicated advisors.',
-        'Proven track record of measurable outcomes.',
-      ],
+      bullets: [],
       features: [],
       closingNote: '',
-      buttons: [
-        {
-          label: 'LEARN MORE',
-          href: '#overview',
-          style: 'primary',
-          videoUrl: '',
-        },
-      ],
+      buttons: [],
     },
   },
   testimonial: {
@@ -138,11 +123,10 @@ export const SECTION_REGISTRY: Record<ElementType, SectionMeta> = {
     defaultProps: {
       eyebrowHeading: '',
       eyebrowSubtitle: '',
-      quote:
-        'THE CONSTANT SUPPORT WE RECEIVED ALLOWED US TO SUCCEED BEYOND WHAT WE EVER IMAGINED.',
-      attribution: 'Alex M. (Parent)',
+      quote: '',
+      attribution: '',
       imageUrl: '',
-      imageAlt: 'Community member',
+      imageAlt: '',
       backgroundStyle: 'blue-gradient',
     },
   },
@@ -152,15 +136,15 @@ export const SECTION_REGISTRY: Record<ElementType, SectionMeta> = {
     description: '3-column benefit highlights over a banner background',
     category: 'page_section',
     defaultProps: {
-      heading: 'OUR PROVEN APPROACH FOCUSES ON LONG-TERM SUCCESS',
-      subtitle: 'Built to save time, reduce stress, and maximize outcomes.',
+      heading: '',
+      subtitle: '',
       backgroundImageUrl: '',
       overlayColor: '#252b69',
       overlayOpacity: 0.72,
       pillars: [
-        { icon: 'clock', title: 'SAVES TIME', description: '' },
-        { icon: 'heart', title: 'REDUCES STRESS', description: '' },
-        { icon: 'dollar', title: 'SAVES MONEY', description: '' },
+        { icon: 'clock', title: '', description: '' },
+        { icon: 'heart', title: '', description: '' },
+        { icon: 'dollar', title: '', description: '' },
       ],
     },
   },
@@ -170,26 +154,14 @@ export const SECTION_REGISTRY: Record<ElementType, SectionMeta> = {
     description: '4-column proof-point row with intro card & metric cards',
     category: 'page_section',
     defaultProps: {
-      introTitle: 'PROVEN PROGRAM = TANGIBLE RESULTS',
-      introBody: 'Over the past five years, our results show:',
-      introFootnote: '*Results based on verified participant surveys.',
+      introTitle: '',
+      introBody: '',
+      introFootnote: '',
       introColor: '#252b69',
       stats: [
-        {
-          icon: 'award',
-          value: '96%',
-          description: 'achieved their top 2 goals.',
-        },
-        {
-          icon: 'chart',
-          value: '100%',
-          description: 'reported saving time and reducing stress.',
-        },
-        {
-          icon: 'dollar',
-          value: '$23,196',
-          description: 'average annual value awarded per participant.',
-        },
+        { icon: 'award', value: '', description: '' },
+        { icon: 'chart', value: '', description: '' },
+        { icon: 'dollar', value: '', description: '' },
       ],
     },
   },
@@ -199,13 +171,9 @@ export const SECTION_REGISTRY: Record<ElementType, SectionMeta> = {
     description: 'Partner & sponsor recognition strip',
     category: 'page_section',
     defaultProps: {
-      heading: 'PROUD SPONSORS',
-      subtitle: 'Provided free of charge thanks to our grateful partners.',
-      logos: [
-        { name: 'Partner One', imageUrl: '', href: '' },
-        { name: 'Partner Two', imageUrl: '', href: '' },
-        { name: 'Partner Three', imageUrl: '', href: '' },
-      ],
+      heading: '',
+      subtitle: '',
+      logos: [],
     },
   },
   content_columns: {
@@ -219,25 +187,13 @@ export const SECTION_REGISTRY: Record<ElementType, SectionMeta> = {
       backgroundColor: '#252b69',
       columns: [
         {
-          heading: 'KEY CHALLENGES',
-          blocks: [
-            {
-              subheading: '',
-              text: 'Highlight key challenges, data points, or cost comparisons here.',
-              bullets: ['First key insight', 'Second key insight'],
-            },
-          ],
+          heading: '',
+          blocks: [{ subheading: '', text: '', bullets: [] }],
           footnote: '',
         },
         {
-          heading: 'WHY IT MATTERS',
-          blocks: [
-            {
-              subheading: '',
-              text: 'Explain the impact and why taking action early makes all the difference.',
-              bullets: ['Supporting evidence point'],
-            },
-          ],
+          heading: '',
+          blocks: [{ subheading: '', text: '', bullets: [] }],
           footnote: '',
         },
       ],
@@ -253,21 +209,7 @@ export const SECTION_REGISTRY: Record<ElementType, SectionMeta> = {
       heading: '',
       tone: 'dark',
       backgroundColor: '#252b69',
-      items: [
-        {
-          title: 'UNLIMITED GUIDANCE & SUPPORT',
-          intro: 'Comprehensive one-on-one support throughout every milestone.',
-          bullets: [
-            'Personalized roadmap and milestone tracking',
-            'Direct advisor access via email, phone, or chat',
-          ],
-        },
-        {
-          title: 'STRATEGIC PLANNING & PREP',
-          intro: 'Structured preparation tools and expert reviews.',
-          bullets: ['Application & submission reviews', 'Practice resources'],
-        },
-      ],
+      items: [],
     },
   },
   form_section: {
@@ -278,14 +220,12 @@ export const SECTION_REGISTRY: Record<ElementType, SectionMeta> = {
     category: 'page_section',
     defaultProps: {
       anchorId: 'apply',
-      heading: "LET'S GET STARTED",
-      urgencyNote: '(Apply soon: space fills up quickly so don’t delay.)',
-      subheading: 'Priority Enrollment',
-      introText:
-        'Complete the form below and click submit to receive your next steps.',
-      disclaimerText:
-        'This enrollment page is intended solely for eligible participants.',
-      contactEmail: 'apply@example.org',
+      heading: '',
+      urgencyNote: '',
+      subheading: '',
+      introText: '',
+      disclaimerText: '',
+      contactEmail: '',
       submitLabel: 'Submit',
     },
   },
@@ -295,17 +235,14 @@ export const SECTION_REGISTRY: Record<ElementType, SectionMeta> = {
     description: 'Non-profit donation CTA with charity rating badges',
     category: 'page_section',
     defaultProps: {
-      heading: 'SHOW YOUR SUPPORT',
-      subtext: '501(c)(3) TAX-EXEMPT NON-PROFIT ORGANIZATION.',
-      ctaLabel: 'DONATE NOW',
+      heading: '',
+      subtext: '',
+      ctaLabel: '',
       ctaHref: '#donate',
       backgroundImageUrl: '',
       overlayColor: '#414042',
       overlayOpacity: 0.45,
-      badges: [
-        { label: 'Platinum Transparency', imageUrl: '', href: '' },
-        { label: '4-Star Charity', imageUrl: '', href: '' },
-      ],
+      badges: [],
     },
   },
   site_footer: {
@@ -314,22 +251,13 @@ export const SECTION_REGISTRY: Record<ElementType, SectionMeta> = {
     description: 'Dark footer with contact info, links, social & newsletter',
     category: 'page_section',
     defaultProps: {
-      brandName: 'Gratitude Initiative',
+      brandName: '',
       logoUrl: '',
-      addressLines: [
-        '4601 Saint Amand Circle, Suite 101',
-        'Fort Worth, TX 76126',
-        '(817) 200-7465',
-        'info@gratitudeinitiative.org',
-      ],
-      links: [
-        { label: 'About', href: '#overview' },
-        { label: 'Programs', href: '#overview' },
-        { label: 'Apply Now', href: '#apply' },
-      ],
-      newsletterHeading: 'JOIN OUR MISSION',
+      addressLines: [],
+      links: [],
+      newsletterHeading: '',
       showNewsletter: true,
-      copyrightText: '© 2026 All rights reserved.',
+      copyrightText: '',
     },
   },
   logo: {
@@ -344,14 +272,14 @@ export const SECTION_REGISTRY: Record<ElementType, SectionMeta> = {
     label: 'Heading',
     description: 'Section heading text',
     category: 'basic_element',
-    defaultProps: { text: 'New Heading' },
+    defaultProps: { text: '' },
   },
   richtext: {
     type: 'richtext',
     label: 'Rich Text',
     description: 'Formatted paragraph content',
     category: 'basic_element',
-    defaultProps: { html: '<p>Add formatted text here.</p>' },
+    defaultProps: { html: '' },
   },
   divider: {
     type: 'divider',
@@ -365,7 +293,7 @@ export const SECTION_REGISTRY: Record<ElementType, SectionMeta> = {
     label: 'Section Break',
     description: 'Titled group divider',
     category: 'basic_element',
-    defaultProps: { title: 'New Section', description: '' },
+    defaultProps: { title: '', description: '' },
   },
 };
 

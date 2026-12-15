@@ -1,10 +1,15 @@
 'use client';
 
-import { Plus, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, Plus, Trash2, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import {
+  ImageInputField,
+  readFileAsImageUrl,
+} from '@/components/builder/ImageInputField';
 import type { LayoutElement } from '@/types';
 
 interface PageSectionPropertiesProps {
@@ -87,6 +92,8 @@ export function PageSectionProperties({
   disabled,
   onChangeProps,
 }: PageSectionPropertiesProps) {
+  const multiLogoInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadingLogos, setUploadingLogos] = useState(false);
   const p = element.props ?? {};
   const setProp = (key: string, val: unknown, coalesce?: boolean) =>
     onChangeProps(
@@ -110,10 +117,9 @@ export function PageSectionProperties({
             disabled={disabled}
             onChange={(v) => setProp('tagline', v, true)}
           />
-          <TextField
-            label="Logo image URL"
+          <ImageInputField
+            label="Logo image"
             value={str(p.logoUrl)}
-            placeholder="https://..."
             disabled={disabled}
             onChange={(v) => setProp('logoUrl', v, true)}
           />
@@ -181,17 +187,15 @@ export function PageSectionProperties({
             disabled={disabled}
             onChange={(v) => setProp('badgeText', v, true)}
           />
-          <TextField
-            label="Crest / badge image URL"
+          <ImageInputField
+            label="Crest / badge image"
             value={str(p.badgeUrl)}
-            placeholder="https://..."
             disabled={disabled}
             onChange={(v) => setProp('badgeUrl', v, true)}
           />
-          <TextField
-            label="Background image URL"
+          <ImageInputField
+            label="Background image"
             value={str(p.backgroundImageUrl)}
-            placeholder="https://..."
             disabled={disabled}
             onChange={(v) => setProp('backgroundImageUrl', v, true)}
           />
@@ -352,8 +356,8 @@ export function PageSectionProperties({
             disabled={disabled}
             onChange={(v) => setProp('backgroundColor', v, true)}
           />
-          <TextField
-            label="Background image URL (optional)"
+          <ImageInputField
+            label="Background image (optional)"
             value={str(p.backgroundImageUrl)}
             disabled={disabled}
             onChange={(v) => setProp('backgroundImageUrl', v, true)}
@@ -385,10 +389,9 @@ export function PageSectionProperties({
               <option value="right">Content Left / Image Right</option>
             </select>
           </div>
-          <TextField
-            label="Image URL"
+          <ImageInputField
+            label="Section image"
             value={str(p.imageUrl)}
-            placeholder="https://..."
             disabled={disabled}
             onChange={(v) => setProp('imageUrl', v, true)}
           />
@@ -415,16 +418,7 @@ export function PageSectionProperties({
             label="Bullet points (one per line)"
             value={bullets.join('\n')}
             disabled={disabled}
-            onChange={(v) =>
-              setProp(
-                'bullets',
-                v
-                  .split('\n')
-                  .map((s) => s.trim())
-                  .filter(Boolean),
-                true,
-              )
-            }
+            onChange={(v) => setProp('bullets', v.split('\n'), true)}
           />
           {features.length > 0 ? (
             <div className="space-y-2">
@@ -436,17 +430,35 @@ export function PageSectionProperties({
                   key={idx}
                   className="space-y-1.5 rounded-lg border border-[#E5E9F2] p-2.5"
                 >
-                  <Input
-                    className="h-8 text-xs font-semibold"
-                    value={feat.title ?? ''}
-                    placeholder="Feature title"
-                    disabled={disabled}
-                    onChange={(e) => {
-                      const next = [...features];
-                      next[idx] = { ...feat, title: e.target.value };
-                      setProp('features', next, true);
-                    }}
-                  />
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      className="h-8 flex-1 text-xs font-semibold"
+                      value={feat.title ?? ''}
+                      placeholder="Feature title"
+                      disabled={disabled}
+                      onChange={(e) => {
+                        const next = [...features];
+                        next[idx] = { ...feat, title: e.target.value };
+                        setProp('features', next, true);
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={disabled}
+                      aria-label={`Remove feature block ${idx + 1}`}
+                      title="Remove feature block"
+                      onClick={() =>
+                        setProp(
+                          'features',
+                          features.filter((_, i) => i !== idx),
+                        )
+                      }
+                    >
+                      <Trash2 className="size-3.5 text-red-500" />
+                    </Button>
+                  </div>
                   <textarea
                     className="min-h-14 w-full rounded-md border border-[#E5E9F2] px-2 py-1 text-xs"
                     value={feat.description ?? ''}
@@ -590,10 +602,9 @@ export function PageSectionProperties({
             disabled={disabled}
             onChange={(v) => setProp('attribution', v, true)}
           />
-          <TextField
-            label="Side photo URL"
+          <ImageInputField
+            label="Side photo"
             value={str(p.imageUrl)}
-            placeholder="https://..."
             disabled={disabled}
             onChange={(v) => setProp('imageUrl', v, true)}
           />
@@ -603,9 +614,21 @@ export function PageSectionProperties({
     case 'icon_pillars': {
       const pillars = arr<{
         icon?: string;
+        iconUrl?: string;
         title?: string;
         description?: string;
       }>(p.pillars);
+      const defaultPillarIcons = [
+        { value: 'clock', label: 'Clock / Time' },
+        { value: 'heart', label: 'Heart / Stress Relief' },
+        { value: 'dollar', label: 'Dollar / Savings' },
+        { value: 'award', label: 'Award / Excellence' },
+        { value: 'chart', label: 'Bar chart / Results' },
+        { value: 'graduation', label: 'Graduation cap' },
+        { value: 'users', label: 'Students / Family' },
+        { value: 'check', label: 'Checkmark / Verified' },
+        { value: 'shield', label: 'Shield / Trust' },
+      ];
       return (
         <div className="space-y-3">
           <TextField
@@ -620,45 +643,128 @@ export function PageSectionProperties({
             disabled={disabled}
             onChange={(v) => setProp('subtitle', v, true)}
           />
-          <TextField
-            label="Background image URL"
+          <ImageInputField
+            label="Background image"
             value={str(p.backgroundImageUrl)}
             disabled={disabled}
             onChange={(v) => setProp('backgroundImageUrl', v, true)}
           />
           <div className="space-y-2">
-            <Label className="text-xs font-medium text-[#17213D]">
-              Pillars ({pillars.length})
-            </Label>
-            {pillars.map((pillar, idx) => (
-              <div
-                key={idx}
-                className="space-y-1.5 rounded-lg border border-[#E5E9F2] p-2.5"
+            <div className="flex items-center justify-between">
+              <Label className="text-xs font-medium text-[#17213D]">
+                Pillars ({pillars.length})
+              </Label>
+              <button
+                type="button"
+                disabled={disabled}
+                className="text-xs font-medium text-[#2563EB] hover:underline"
+                onClick={() =>
+                  setProp('pillars', [
+                    ...pillars,
+                    {
+                      icon: 'award',
+                      iconUrl: '',
+                      title: 'NEW PILLAR',
+                      description: '',
+                    },
+                  ])
+                }
               >
-                <Input
-                  className="h-8 text-xs font-semibold"
-                  value={pillar.title ?? ''}
-                  placeholder="Pillar title"
-                  disabled={disabled}
-                  onChange={(e) => {
-                    const next = [...pillars];
-                    next[idx] = { ...pillar, title: e.target.value };
-                    setProp('pillars', next, true);
-                  }}
-                />
-                <Input
-                  className="h-8 text-xs"
-                  value={pillar.description ?? ''}
-                  placeholder="Optional description"
-                  disabled={disabled}
-                  onChange={(e) => {
-                    const next = [...pillars];
-                    next[idx] = { ...pillar, description: e.target.value };
-                    setProp('pillars', next, true);
-                  }}
-                />
-              </div>
-            ))}
+                + Add pillar
+              </button>
+            </div>
+            {pillars.map((pillar, idx) => {
+              const hasPhoto = Boolean(pillar.iconUrl?.trim());
+              return (
+                <div
+                  key={idx}
+                  className="space-y-2 rounded-lg border border-[#E5E9F2] p-2.5"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      className="h-8 flex-1 text-xs font-semibold"
+                      value={pillar.title ?? ''}
+                      placeholder="Pillar title"
+                      disabled={disabled}
+                      onChange={(e) => {
+                        const next = [...pillars];
+                        next[idx] = { ...pillar, title: e.target.value };
+                        setProp('pillars', next, true);
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={disabled}
+                      aria-label={`Remove pillar ${idx + 1}`}
+                      title="Remove pillar"
+                      onClick={() =>
+                        setProp(
+                          'pillars',
+                          pillars.filter((_, i) => i !== idx),
+                        )
+                      }
+                    >
+                      <Trash2 className="size-3.5 text-red-500" />
+                    </Button>
+                  </div>
+                  <Input
+                    className="h-8 text-xs"
+                    value={pillar.description ?? ''}
+                    placeholder="Optional description"
+                    disabled={disabled}
+                    onChange={(e) => {
+                      const next = [...pillars];
+                      next[idx] = { ...pillar, description: e.target.value };
+                      setProp('pillars', next, true);
+                    }}
+                  />
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-medium text-[#4B587C]">
+                      Default icon
+                    </Label>
+                    <select
+                      className="h-8 w-full rounded-md border border-[#E5E9F2] bg-white px-2 text-xs text-[#17213D]"
+                      value={hasPhoto ? 'custom' : pillar.icon || 'award'}
+                      disabled={disabled}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === 'custom') return;
+                        const next = [...pillars];
+                        next[idx] = {
+                          ...pillar,
+                          icon: val,
+                          iconUrl: '',
+                        };
+                        setProp('pillars', next);
+                      }}
+                    >
+                      {hasPhoto ? (
+                        <option value="custom">
+                          Uploaded / custom photo (active)
+                        </option>
+                      ) : null}
+                      {defaultPillarIcons.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <ImageInputField
+                    label="Photo / custom icon image"
+                    value={pillar.iconUrl ?? ''}
+                    disabled={disabled}
+                    onChange={(v) => {
+                      const next = [...pillars];
+                      next[idx] = { ...pillar, iconUrl: v };
+                      setProp('pillars', next, true);
+                    }}
+                  />
+                </div>
+              );
+            })}
           </div>
         </div>
       );
@@ -667,9 +773,31 @@ export function PageSectionProperties({
     case 'stats_grid': {
       const stats = arr<{
         icon?: string;
+        iconUrl?: string;
         value?: string;
         description?: string;
       }>(p.stats);
+      const defaultLogoOptions = [
+        { value: 'icon:award', label: 'Award badge (icon)' },
+        { value: 'icon:chart', label: 'Bar chart (icon)' },
+        { value: 'icon:dollar', label: 'Dollar / Financial (icon)' },
+        { value: 'icon:graduation', label: 'Graduation cap (icon)' },
+        { value: 'icon:users', label: 'Students / Family (icon)' },
+        { value: 'icon:clock', label: 'Time saved (icon)' },
+        { value: 'icon:check', label: 'Checkmark (icon)' },
+        {
+          value: 'img:/images/jsoc/stat-college-choices.png',
+          label: 'College campus (illustration)',
+        },
+        {
+          value: 'img:/images/jsoc/stat-program-helped.png',
+          label: 'Analytics & growth (illustration)',
+        },
+        {
+          value: 'img:/images/jsoc/stat-financial-aid.png',
+          label: 'Financial aid (illustration)',
+        },
+      ];
       return (
         <div className="space-y-3">
           <TextField
@@ -698,62 +826,122 @@ export function PageSectionProperties({
               <button
                 type="button"
                 disabled={disabled}
-                className="text-xs font-medium text-[#5945F5] hover:underline"
+                className="text-xs font-medium text-[#2563EB] hover:underline"
                 onClick={() =>
                   setProp('stats', [
                     ...stats,
-                    { icon: 'award', value: '99%', description: 'New metric' },
+                    {
+                      icon: 'award',
+                      iconUrl: '',
+                      value: '99%',
+                      description: 'New metric',
+                    },
                   ])
                 }
               >
                 + Add stat
               </button>
             </div>
-            {stats.map((st, idx) => (
-              <div
-                key={idx}
-                className="space-y-1.5 rounded-lg border border-[#E5E9F2] p-2.5"
-              >
-                <div className="flex items-center gap-1.5">
+            {stats.map((st, idx) => {
+              const selectedPreset = st.iconUrl
+                ? defaultLogoOptions.some(
+                    (o) => o.value === `img:${st.iconUrl}`,
+                  )
+                  ? `img:${st.iconUrl}`
+                  : 'custom'
+                : `icon:${st.icon || 'award'}`;
+              return (
+                <div
+                  key={idx}
+                  className="space-y-2 rounded-lg border border-[#E5E9F2] p-2.5"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      className="h-8 text-xs font-bold"
+                      value={st.value ?? ''}
+                      placeholder="e.g. 96%"
+                      disabled={disabled}
+                      onChange={(e) => {
+                        const next = [...stats];
+                        next[idx] = { ...st, value: e.target.value };
+                        setProp('stats', next, true);
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={disabled}
+                      onClick={() =>
+                        setProp(
+                          'stats',
+                          stats.filter((_, i) => i !== idx),
+                        )
+                      }
+                    >
+                      <Trash2 className="size-3.5 text-red-500" />
+                    </Button>
+                  </div>
                   <Input
-                    className="h-8 text-xs font-bold"
-                    value={st.value ?? ''}
-                    placeholder="e.g. 96%"
+                    className="h-8 text-xs"
+                    value={st.description ?? ''}
+                    placeholder="Stat description"
                     disabled={disabled}
                     onChange={(e) => {
                       const next = [...stats];
-                      next[idx] = { ...st, value: e.target.value };
+                      next[idx] = { ...st, description: e.target.value };
                       setProp('stats', next, true);
                     }}
                   />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-medium text-[#4B587C]">
+                      Default logo / icon
+                    </Label>
+                    <select
+                      className="h-8 w-full rounded-md border border-[#E5E9F2] bg-white px-2 text-xs text-[#17213D]"
+                      value={selectedPreset}
+                      disabled={disabled}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const next = [...stats];
+                        if (val.startsWith('icon:')) {
+                          next[idx] = {
+                            ...st,
+                            icon: val.slice(5),
+                            iconUrl: '',
+                          };
+                        } else if (val.startsWith('img:')) {
+                          next[idx] = {
+                            ...st,
+                            iconUrl: val.slice(4),
+                          };
+                        }
+                        setProp('stats', next);
+                      }}
+                    >
+                      {defaultLogoOptions.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                      {selectedPreset === 'custom' ? (
+                        <option value="custom">Custom uploaded image</option>
+                      ) : null}
+                    </select>
+                  </div>
+                  <ImageInputField
+                    label="Or upload / paste custom image"
+                    value={st.iconUrl ?? ''}
                     disabled={disabled}
-                    onClick={() =>
-                      setProp(
-                        'stats',
-                        stats.filter((_, i) => i !== idx),
-                      )
-                    }
-                  >
-                    <Trash2 className="size-3.5 text-red-500" />
-                  </Button>
+                    onChange={(v) => {
+                      const next = [...stats];
+                      next[idx] = { ...st, iconUrl: v };
+                      setProp('stats', next, true);
+                    }}
+                  />
                 </div>
-                <Input
-                  className="h-8 text-xs"
-                  value={st.description ?? ''}
-                  placeholder="Stat description"
-                  disabled={disabled}
-                  onChange={(e) => {
-                    const next = [...stats];
-                    next[idx] = { ...st, description: e.target.value };
-                    setProp('stats', next, true);
-                  }}
-                />
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       );
@@ -761,6 +949,53 @@ export function PageSectionProperties({
 
     case 'logo_strip': {
       const logos = arr<{ name?: string; imageUrl?: string }>(p.logos);
+      const updateLogos = (
+        nextLogos: { name?: string; imageUrl?: string }[],
+        coalesce?: boolean,
+      ) => {
+        // Switching to/editing individual sponsor items should supersede the static combined banner
+        onChangeProps(
+          { ...p, bannerImageUrl: '', logos: nextLogos },
+          coalesce ? `el.${element.id}.logos` : undefined,
+        );
+      };
+
+      const handleMultiLogoUpload = async (
+        e: React.ChangeEvent<HTMLInputElement>,
+      ) => {
+        const files = Array.from(e.target.files ?? []);
+        e.target.value = '';
+        if (files.length === 0) return;
+        setUploadingLogos(true);
+        try {
+          const uploaded = await Promise.all(
+            files.map(async (file) => {
+              const imageUrl = await readFileAsImageUrl(file);
+              const cleanName = file.name
+                .replace(/\.[^/.]+$/, '')
+                .replace(/[-_]+/g, ' ')
+                .trim();
+              return {
+                name: cleanName || 'Sponsor',
+                imageUrl,
+              };
+            }),
+          );
+          updateLogos([...logos, ...uploaded]);
+        } finally {
+          setUploadingLogos(false);
+        }
+      };
+
+      const moveLogo = (idx: number, direction: 'up' | 'down') => {
+        const target = direction === 'up' ? idx - 1 : idx + 1;
+        if (target < 0 || target >= logos.length) return;
+        const next = [...logos];
+        const [item] = next.splice(idx, 1);
+        next.splice(target, 0, item);
+        updateLogos(next);
+      };
+
       return (
         <div className="space-y-3">
           <TextField
@@ -775,55 +1010,116 @@ export function PageSectionProperties({
             disabled={disabled}
             onChange={(v) => setProp('subtitle', v, true)}
           />
-          <TextField
-            label="Combined banner image URL (optional)"
+          <ImageInputField
+            label="Combined banner image (optional)"
             value={str(p.bannerImageUrl)}
             disabled={disabled}
             onChange={(v) => setProp('bannerImageUrl', v, true)}
           />
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <Label className="text-xs font-medium text-[#17213D]">
-                Partner logos
+                Sponsor pictures &amp; logos ({logos.length})
               </Label>
-              <button
-                type="button"
-                disabled={disabled}
-                className="text-xs font-medium text-[#5945F5] hover:underline"
-                onClick={() =>
-                  setProp('logos', [...logos, { name: 'New Partner' }])
-                }
-              >
-                + Add partner
-              </button>
-            </div>
-            {logos.map((logo, idx) => (
-              <div key={idx} className="flex items-center gap-1.5">
-                <Input
-                  className="h-8 text-xs"
-                  value={logo.name ?? ''}
-                  placeholder="Partner name"
-                  disabled={disabled}
-                  onChange={(e) => {
-                    const next = [...logos];
-                    next[idx] = { ...logo, name: e.target.value };
-                    setProp('logos', next, true);
-                  }}
+              <div className="flex items-center gap-2">
+                <input
+                  ref={multiLogoInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  disabled={disabled || uploadingLogos}
+                  onChange={handleMultiLogoUpload}
                 />
                 <Button
                   type="button"
-                  variant="ghost"
-                  size="icon-sm"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 gap-1 border-[#E5E9F2] px-2 text-xs"
+                  disabled={disabled || uploadingLogos}
+                  onClick={() => multiLogoInputRef.current?.click()}
+                >
+                  <Upload className="size-3" aria-hidden />
+                  {uploadingLogos ? 'Uploading…' : 'Upload multiple'}
+                </Button>
+                <button
+                  type="button"
                   disabled={disabled}
+                  className="text-xs font-medium text-[#5945F5] hover:underline"
                   onClick={() =>
-                    setProp(
-                      'logos',
-                      logos.filter((_, i) => i !== idx),
-                    )
+                    updateLogos([
+                      ...logos,
+                      { name: 'New Sponsor', imageUrl: '' },
+                    ])
                   }
                 >
-                  <Trash2 className="size-3.5 text-red-500" />
-                </Button>
+                  + Add sponsor
+                </button>
+              </div>
+            </div>
+            {logos.map((logo, idx) => (
+              <div
+                key={idx}
+                className="space-y-2 rounded-lg border border-[#E5E9F2] p-2.5"
+              >
+                <div className="flex items-center gap-1">
+                  <Input
+                    className="h-8 flex-1 text-xs"
+                    value={logo.name ?? ''}
+                    placeholder="Sponsor / partner name"
+                    disabled={disabled}
+                    onChange={(e) => {
+                      const next = [...logos];
+                      next[idx] = { ...logo, name: e.target.value };
+                      updateLogos(next, true);
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={disabled || idx === 0}
+                    onClick={() => moveLogo(idx, 'up')}
+                    aria-label="Move sponsor up"
+                    title="Move up"
+                  >
+                    <ArrowUp className="size-3.5 text-[#75809A]" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={disabled || idx === logos.length - 1}
+                    onClick={() => moveLogo(idx, 'down')}
+                    aria-label="Move sponsor down"
+                    title="Move down"
+                  >
+                    <ArrowDown className="size-3.5 text-[#75809A]" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    disabled={disabled}
+                    onClick={() =>
+                      updateLogos(logos.filter((_, i) => i !== idx))
+                    }
+                    aria-label="Remove sponsor"
+                    title="Remove"
+                  >
+                    <Trash2 className="size-3.5 text-red-500" />
+                  </Button>
+                </div>
+                <ImageInputField
+                  label="Sponsor picture"
+                  value={logo.imageUrl ?? ''}
+                  disabled={disabled}
+                  onChange={(v) => {
+                    const next = [...logos];
+                    next[idx] = { ...logo, imageUrl: v };
+                    updateLogos(next, true);
+                  }}
+                />
               </div>
             ))}
           </div>
@@ -870,36 +1166,105 @@ export function PageSectionProperties({
                   setProp('columns', next, true);
                 }}
               />
-              {(col.blocks ?? []).map((blk, bIdx) => (
-                <div key={bIdx} className="space-y-1.5 border-t pt-2">
-                  <Input
-                    className="h-8 text-xs"
-                    value={blk.subheading ?? ''}
-                    placeholder="Block subheading (optional)"
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label className="text-[11px] font-medium text-[#4B587C]">
+                    Text blocks ({(col.blocks ?? []).length})
+                  </Label>
+                  <button
+                    type="button"
                     disabled={disabled}
-                    onChange={(e) => {
+                    className="text-xs font-medium text-[#2563EB] hover:underline"
+                    onClick={() => {
                       const nextCols = [...columns];
-                      const nextBlocks = [...(col.blocks ?? [])];
-                      nextBlocks[bIdx] = { ...blk, subheading: e.target.value };
-                      nextCols[cIdx] = { ...col, blocks: nextBlocks };
-                      setProp('columns', nextCols, true);
+                      nextCols[cIdx] = {
+                        ...col,
+                        blocks: [
+                          ...(col.blocks ?? []),
+                          { subheading: '', text: '', bullets: [] },
+                        ],
+                      };
+                      setProp('columns', nextCols);
                     }}
-                  />
-                  <textarea
-                    className="min-h-14 w-full rounded-md border border-[#E5E9F2] px-2 py-1 text-xs"
-                    value={blk.text ?? ''}
-                    placeholder="Paragraph text"
-                    disabled={disabled}
-                    onChange={(e) => {
-                      const nextCols = [...columns];
-                      const nextBlocks = [...(col.blocks ?? [])];
-                      nextBlocks[bIdx] = { ...blk, text: e.target.value };
-                      nextCols[cIdx] = { ...col, blocks: nextBlocks };
-                      setProp('columns', nextCols, true);
-                    }}
-                  />
+                  >
+                    + Add text block
+                  </button>
                 </div>
-              ))}
+                {(col.blocks ?? []).map((blk, bIdx) => (
+                  <div
+                    key={bIdx}
+                    className="space-y-1.5 rounded-lg border border-[#E5E9F2] bg-[#FBFCFE] p-2"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <Input
+                        className="h-8 flex-1 bg-white text-xs"
+                        value={blk.subheading ?? ''}
+                        placeholder="Block subheading (optional)"
+                        disabled={disabled}
+                        onChange={(e) => {
+                          const nextCols = [...columns];
+                          const nextBlocks = [...(col.blocks ?? [])];
+                          nextBlocks[bIdx] = {
+                            ...blk,
+                            subheading: e.target.value,
+                          };
+                          nextCols[cIdx] = { ...col, blocks: nextBlocks };
+                          setProp('columns', nextCols, true);
+                        }}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        disabled={disabled}
+                        aria-label={`Remove text block ${bIdx + 1}`}
+                        title="Remove text block"
+                        onClick={() => {
+                          const nextCols = [...columns];
+                          nextCols[cIdx] = {
+                            ...col,
+                            blocks: (col.blocks ?? []).filter(
+                              (_, i) => i !== bIdx,
+                            ),
+                          };
+                          setProp('columns', nextCols);
+                        }}
+                      >
+                        <Trash2 className="size-3.5 text-red-500" />
+                      </Button>
+                    </div>
+                    <textarea
+                      className="min-h-14 w-full rounded-md border border-[#E5E9F2] bg-white px-2 py-1 text-xs"
+                      value={blk.text ?? ''}
+                      placeholder="Paragraph text"
+                      disabled={disabled}
+                      onChange={(e) => {
+                        const nextCols = [...columns];
+                        const nextBlocks = [...(col.blocks ?? [])];
+                        nextBlocks[bIdx] = { ...blk, text: e.target.value };
+                        nextCols[cIdx] = { ...col, blocks: nextBlocks };
+                        setProp('columns', nextCols, true);
+                      }}
+                    />
+                    <textarea
+                      className="min-h-12 w-full rounded-md border border-[#E5E9F2] bg-white px-2 py-1 text-xs"
+                      value={(blk.bullets ?? []).join('\n')}
+                      placeholder="Bullets (one per line, optional)"
+                      disabled={disabled}
+                      onChange={(e) => {
+                        const nextCols = [...columns];
+                        const nextBlocks = [...(col.blocks ?? [])];
+                        nextBlocks[bIdx] = {
+                          ...blk,
+                          bullets: e.target.value.split('\n'),
+                        };
+                        nextCols[cIdx] = { ...col, blocks: nextBlocks };
+                        setProp('columns', nextCols, true);
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
               <Input
                 className="h-8 text-xs"
                 value={col.footnote ?? ''}
@@ -1018,10 +1383,7 @@ export function PageSectionProperties({
                     const next = [...items];
                     next[idx] = {
                       ...item,
-                      bullets: e.target.value
-                        .split('\n')
-                        .map((s) => s.trim())
-                        .filter(Boolean),
+                      bullets: e.target.value.split('\n'),
                     };
                     setProp('items', next, true);
                   }}
@@ -1114,8 +1476,8 @@ export function PageSectionProperties({
             disabled={disabled}
             onChange={(v) => setProp('ctaHref', v, true)}
           />
-          <TextField
-            label="Background image URL"
+          <ImageInputField
+            label="Background image"
             value={str(p.backgroundImageUrl)}
             disabled={disabled}
             onChange={(v) => setProp('backgroundImageUrl', v, true)}
@@ -1134,20 +1496,17 @@ export function PageSectionProperties({
             disabled={disabled}
             onChange={(v) => setProp('brandName', v, true)}
           />
+          <ImageInputField
+            label="Footer logo image"
+            value={str(p.logoUrl)}
+            disabled={disabled}
+            onChange={(v) => setProp('logoUrl', v, true)}
+          />
           <TextAreaField
             label="Address & contact lines (one per line)"
             value={addressLines.join('\n')}
             disabled={disabled}
-            onChange={(v) =>
-              setProp(
-                'addressLines',
-                v
-                  .split('\n')
-                  .map((s) => s.trim())
-                  .filter(Boolean),
-                true,
-              )
-            }
+            onChange={(v) => setProp('addressLines', v.split('\n'), true)}
           />
           <TextField
             label="Newsletter heading"
