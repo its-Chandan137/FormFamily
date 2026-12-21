@@ -121,13 +121,15 @@ export function ThemeAndMotionPicker({
             { key: 'accentColor', label: 'Accent CTA', value: accentColor },
           ] as const
         ).map((item) => (
-          <label
+          <div
             key={item.key}
             className="flex items-center gap-2 rounded-xl border border-[#E5E9F2] bg-white px-2.5 py-2 text-xs"
           >
             <input
               type="color"
-              value={item.value}
+              value={
+                /^#[0-9a-fA-F]{6}$/.test(item.value) ? item.value : '#2563eb'
+              }
               onChange={(e) =>
                 onChangeColors({
                   primaryColor,
@@ -139,13 +141,28 @@ export function ThemeAndMotionPicker({
               className="size-6 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0"
               aria-label={`${item.label} color`}
             />
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="font-medium text-[#17213D]">{item.label}</div>
-              <div className="truncate font-mono text-[10px] text-[#75809A]">
-                {item.value}
-              </div>
+              <input
+                type="text"
+                value={item.value}
+                maxLength={7}
+                aria-label={`${item.label} hex color`}
+                placeholder="#000000"
+                onChange={(e) => {
+                  const raw = e.target.value.trim();
+                  const next = raw.startsWith('#') ? raw : `#${raw}`;
+                  onChangeColors({
+                    primaryColor,
+                    secondaryColor,
+                    accentColor,
+                    [item.key]: next,
+                  });
+                }}
+                className="w-full rounded border border-transparent bg-transparent font-mono text-[11px] text-[#4B587C] hover:border-slate-200 focus:border-[#2563EB] focus:bg-slate-50 focus:outline-none"
+              />
             </div>
-          </label>
+          </div>
         ))}
       </div>
 

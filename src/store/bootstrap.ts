@@ -85,9 +85,18 @@ export const bootstrapApp = createAsyncThunk<
 >('app/bootstrap', async (_, { dispatch }) => {
   const persisted = loadPersistedState<PersistedDemoData>();
   if (persisted && persisted.forms && persisted.fields) {
+    const initial = getInitialDemoState();
+    const existingIds = new Set(persisted.forms.map((f) => f.id));
+    const missingSeedForms = initial.forms.filter(
+      (f) => !existingIds.has(f.id),
+    );
+    const mergedForms =
+      missingSeedForms.length > 0
+        ? [...persisted.forms, ...missingSeedForms]
+        : persisted.forms;
     const normalized: PersistedDemoData = {
       ...persisted,
-      forms: normalizeFormPins(persisted.forms),
+      forms: normalizeFormPins(mergedForms),
     };
     await applyDemoData(normalized, dispatch);
     savePersistedState(normalized);

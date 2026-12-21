@@ -88,6 +88,33 @@ export const SECTION_FONT_STYLES = [
   { value: 'italic', label: 'Italic' },
 ] as const;
 
+export const GRADIENT_PRESETS = [
+  {
+    label: 'Royal Indigo',
+    value: 'linear-gradient(135deg, #252b69 0%, #10165e 100%)',
+  },
+  {
+    label: 'Crimson Sunset',
+    value: 'linear-gradient(135deg, #a3232d 0%, #252b69 100%)',
+  },
+  {
+    label: 'Ocean Breeze',
+    value: 'linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%)',
+  },
+  {
+    label: 'Soft Pearl',
+    value: 'linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%)',
+  },
+  {
+    label: 'Emerald Mint',
+    value: 'linear-gradient(135deg, #059669 0%, #0f766e 100%)',
+  },
+  {
+    label: 'Warm Slate',
+    value: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
+  },
+];
+
 export function getSectionAppearanceStyle(
   props: Record<string, unknown>,
   settings: Partial<FormSettings>,
@@ -135,10 +162,46 @@ export function getSectionAppearanceStyle(
     style.color = textColor;
   }
 
+  const bgMode =
+    typeof props.sectionBgMode === 'string' ? props.sectionBgMode : '';
   const bgColor =
     typeof props.sectionBgColor === 'string' ? props.sectionBgColor.trim() : '';
-  if (bgColor) {
+  const bgGradient =
+    typeof props.sectionBgGradient === 'string'
+      ? props.sectionBgGradient.trim()
+      : '';
+  const bgImageUrl =
+    typeof props.sectionBgImageUrl === 'string'
+      ? props.sectionBgImageUrl.trim()
+      : '';
+
+  if (bgMode === 'gradient' && bgGradient) {
+    style.backgroundImage = bgGradient;
+  } else if (bgMode === 'image' && bgImageUrl) {
+    style.backgroundImage = `url(${bgImageUrl})`;
+    style.backgroundSize = 'cover';
+    style.backgroundPosition = 'center';
+  } else if (bgMode === 'solid' && bgColor) {
     style.backgroundColor = bgColor;
+  } else {
+    // Legacy fallback when sectionBgMode is unset
+    if (bgGradient) {
+      style.backgroundImage = bgGradient;
+    } else if (bgColor) {
+      style.backgroundColor = bgColor;
+    }
+  }
+
+  if (
+    typeof props.sectionMinHeight === 'number' &&
+    props.sectionMinHeight > 0
+  ) {
+    style.minHeight = `${props.sectionMinHeight}px`;
+  }
+
+  if (typeof props.sectionPadding === 'number' && props.sectionPadding >= 0) {
+    style.paddingTop = `${props.sectionPadding}px`;
+    style.paddingBottom = `${props.sectionPadding}px`;
   }
 
   return style;

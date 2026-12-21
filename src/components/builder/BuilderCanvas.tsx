@@ -29,8 +29,11 @@ import { cn } from '@/lib/utils';
 import {
   getElementDisplayLabel,
   isPageSectionType,
+  SECTION_CATEGORIES,
   SECTION_REGISTRY,
 } from '@/lib/builder/sections';
+import { SectionInlineToolbar } from '@/components/builder/SectionInlineToolbar';
+import { EditableSectionBody } from '@/components/builder/EditableSectionBody';
 import { PageSectionRenderer } from '@/components/renderer/PageSectionRenderer';
 import {
   buildAiCopyPrompt,
@@ -39,16 +42,90 @@ import {
 import { ThemeAndMotionPicker } from '@/components/builder/ThemeAndMotionPicker';
 import { FieldTypeIcon } from '@/components/shared/FieldTypeIcon';
 import type {
+  FieldType,
   FormContent,
   FormRecord,
+  LayoutElement,
+  OwnField,
+  ResolvedField,
   ResolvedForm,
   ResolvedItem,
+  SectionCategory,
 } from '@/types';
 import {
   getItemId,
   isOwnCanvasItem,
   resolvedItemLabel,
 } from '@/lib/builder/helpers';
+
+function SectionBottomResizeHandle({
+  disabled,
+  currentHeight,
+  onPreviewHeight,
+  onCommitHeight,
+  onResetHeight,
+}: {
+  disabled?: boolean;
+  currentHeight: number;
+  onPreviewHeight: (h: number | null) => void;
+  onCommitHeight: (h: number) => void;
+  onResetHeight: () => void;
+}) {
+  const [draggingHeight, setDraggingHeight] = useState<number | null>(null);
+
+  if (disabled) return null;
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    e.preventDefault();
+    const card = e.currentTarget.previousElementSibling as HTMLElement | null;
+    const measured = card ? card.getBoundingClientRect().height : 120;
+    const startHeight =
+      currentHeight > 0 ? currentHeight : Math.round(measured);
+    const startY = e.clientY;
+    let latest = startHeight;
+
+    setDraggingHeight(startHeight);
+    onPreviewHeight(startHeight);
+
+    const onMove = (ev: PointerEvent) => {
+      const dy = ev.clientY - startY;
+      latest = Math.max(32, Math.min(900, Math.round(startHeight + dy)));
+      setDraggingHeight(latest);
+      onPreviewHeight(latest);
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      setDraggingHeight(null);
+      onPreviewHeight(null);
+      onCommitHeight(latest);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  return (
+    <div
+      onPointerDown={handlePointerDown}
+      onDoubleClick={(e) => {
+        e.stopPropagation();
+        onResetHeight();
+      }}
+      title="Drag up/down to resize section height (double-click to reset to auto)"
+      className="group/resize relative flex h-2.5 cursor-ns-resize items-center justify-center rounded-b-2xl transition-colors hover:bg-[#EFF6FF]"
+    >
+      <span className="h-1 w-12 rounded-full bg-slate-300 transition-colors group-hover/resize:bg-[#2563EB]" />
+      {draggingHeight !== null ? (
+        <span className="pointer-events-none absolute -top-6 rounded bg-[#0F172A] px-2 py-0.5 text-[10px] font-semibold text-white shadow">
+          {draggingHeight}px
+        </span>
+      ) : null}
+    </div>
+  );
+}
 
 function DropSlot({
   id,
@@ -710,6 +787,11 @@ export function BuilderCanvas({
   onUpdateSettings,
   previewResolved: _previewResolved,
   onAddSection,
+  onAddSectionCategory,
+  onUpdateOwnElement,
+  onSetElementOverride,
+  onAddFormField,
+  onUpdateOwnField,
 }: {
   formId: string;
   form: FormRecord;
@@ -743,12 +825,55 @@ export function BuilderCanvas({
   ) => void;
   previewResolved: ResolvedForm | null;
   onAddSection: () => void;
+  onAddSectionCategory?: (category: SectionCategory) => void;
+  onUpdateOwnElement?: (
+    id: string,
+    patch: Partial<LayoutElement>,
+    coalesceKey?: string,
+  ) => void;
+  onSetElementOverride?: (
+    id: string,
+    props: Record<string, unknown>,
+    coalesceKey?: string,
+  ) => void;
+  onAddFormField?: (type: FieldType, label: string) => void;
+  onUpdateOwnField?: (
+    key: string,
+    patch: Partial<OwnField>,
+    coalesceKey?: string,
+  ) => void;
 }) {
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [collapsedSections, setCollapsedSections] = useState<
     Record<string, boolean>
   >({});
   const [companyNotes, setCompanyNotes] = useState('');
   const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const [liveSectionHeights, setLiveSectionHeights] = useState<
+    Record<string, number>
+  >({});
+  const elementItems = useMemo(
+    () =>
+      items.filter(
+        (i): i is Extract<ResolvedItem, { kind: 'element' }> =>
+          i.kind === 'element',
+      ),
+    [items],
+  );
+  const formFields = useMemo<ResolvedField[]>(
+    () =>
+      items
+        .filter(
+          (i): i is Extract<ResolvedItem, { kind: 'field' }> =>
+            i.kind === 'field',
+        )
+        .map((i) => i.field),
+    [items],
+  );
+  const hasFormSection = useMemo(
+    () => elementItems.some((i) => i.element.type === 'form_section'),
+    [elementItems],
+  );
   const itemIds = useMemo(() => {
     const seen = new Set<string>();
     const ids: string[] = [];
@@ -854,88 +979,90 @@ export function BuilderCanvas({
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-1">
-          <div className="mr-1 flex items-center rounded-md border border-[#E2E8F0] bg-[#F8FAFC] p-0.5">
-            <button
+        {canvasTab === 'build' ? (
+          <div className="flex items-center gap-1">
+            <div className="mr-1 flex items-center rounded-md border border-[#E2E8F0] bg-[#F8FAFC] p-0.5">
+              <button
+                type="button"
+                onClick={() => onPreviewModeChange('desktop')}
+                aria-label="Desktop canvas"
+                title="Desktop view"
+                className={cn(
+                  'rounded px-2 py-1 transition-colors',
+                  previewMode === 'desktop'
+                    ? 'bg-white text-[#2563EB] shadow-xs'
+                    : 'text-[#64748B] hover:text-[#0F172A]',
+                )}
+              >
+                <Monitor className="size-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onPreviewModeChange('mobile')}
+                aria-label="Mobile canvas"
+                title="Mobile view"
+                className={cn(
+                  'rounded px-2 py-1 transition-colors',
+                  previewMode === 'mobile'
+                    ? 'bg-white text-[#2563EB] shadow-xs'
+                    : 'text-[#64748B] hover:text-[#0F172A]',
+                )}
+              >
+                <Smartphone className="size-3.5" />
+              </button>
+            </div>
+            <Button
               type="button"
-              onClick={() => onPreviewModeChange('desktop')}
-              aria-label="Desktop canvas"
-              title="Desktop view"
-              className={cn(
-                'rounded px-2 py-1 transition-colors',
-                previewMode === 'desktop'
-                  ? 'bg-white text-[#2563EB] shadow-xs'
-                  : 'text-[#64748B] hover:text-[#0F172A]',
-              )}
+              variant="ghost"
+              size="icon-sm"
+              onClick={onUndo}
+              disabled={!canUndo}
+              aria-label="Undo"
             >
-              <Monitor className="size-3.5" />
-            </button>
-            <button
+              <Undo2 className="size-4" />
+            </Button>
+            <Button
               type="button"
-              onClick={() => onPreviewModeChange('mobile')}
-              aria-label="Mobile canvas"
-              title="Mobile view"
-              className={cn(
-                'rounded px-2 py-1 transition-colors',
-                previewMode === 'mobile'
-                  ? 'bg-white text-[#2563EB] shadow-xs'
-                  : 'text-[#64748B] hover:text-[#0F172A]',
-              )}
+              variant="ghost"
+              size="icon-sm"
+              onClick={onRedo}
+              disabled={!canRedo}
+              aria-label="Redo"
             >
-              <Smartphone className="size-3.5" />
-            </button>
+              <Redo2 className="size-4" />
+            </Button>
+            <div className="mx-1 h-5 w-px bg-[#E2E8F0]" />
+            <select
+              value={zoom}
+              onChange={(e) => onZoomChange(Number(e.target.value))}
+              className="h-8 rounded-md border border-[#E5E9F2] bg-white px-2 py-0 text-xs leading-none text-[#17213D]"
+              aria-label="Zoom"
+            >
+              {[75, 90, 100, 110, 125].map((z) => (
+                <option key={z} value={z}>
+                  {z}%
+                </option>
+              ))}
+            </select>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={onToggleFullscreen}
+              aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="size-4" />
+              ) : (
+                <Maximize2 className="size-4" />
+              )}
+            </Button>
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={onUndo}
-            disabled={!canUndo}
-            aria-label="Undo"
-          >
-            <Undo2 className="size-4" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={onRedo}
-            disabled={!canRedo}
-            aria-label="Redo"
-          >
-            <Redo2 className="size-4" />
-          </Button>
-          <div className="mx-1 h-5 w-px bg-[#E2E8F0]" />
-          <select
-            value={zoom}
-            onChange={(e) => onZoomChange(Number(e.target.value))}
-            className="h-8 rounded-md border border-[#E5E9F2] bg-white px-2 text-xs text-[#17213D]"
-            aria-label="Zoom"
-          >
-            {[75, 90, 100, 110, 125].map((z) => (
-              <option key={z} value={z}>
-                {z}%
-              </option>
-            ))}
-          </select>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={onToggleFullscreen}
-            aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-          >
-            {isFullscreen ? (
-              <Minimize2 className="size-4" />
-            ) : (
-              <Maximize2 className="size-4" />
-            )}
-          </Button>
-        </div>
+        ) : null}
       </div>
 
       <div
-        className="dark:bg-background/40 min-h-0 flex-1 overflow-y-auto bg-[#F1F5F9] p-4 md:p-6"
+        className="dark:bg-background/40 min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-[#F1F5F9] p-4 md:p-6"
         onClick={() => onSelect(null)}
       >
         <div
@@ -1138,112 +1265,223 @@ export function BuilderCanvas({
           ) : (
             <SortableContext items={itemIds}>
               {items.length === 0 ? (
-                <div
-                  className={cn(
-                    'rounded-2xl border border-dashed px-6 py-14 text-center transition-colors',
-                    dragActive
-                      ? 'border-[#5945F5] bg-[#F7F6FF]'
-                      : 'border-[#C9D2E3] bg-white',
-                  )}
-                >
-                  <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-[#F1EEFF] text-[#5945F5]">
+                <div className="rounded-2xl border border-dashed border-[#C9D2E3] bg-white px-6 py-14 text-center">
+                  <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-[#EFF6FF] text-[#2563EB]">
                     <Sparkles className="size-7" />
                   </div>
                   <p className="mt-4 text-lg font-semibold text-[#17213D]">
                     Start building your page
                   </p>
                   <p className="mt-1 text-sm text-[#75809A]">
-                    Drop page sections or form fields here, or click items from
-                    the left panel.
+                    Add a section below to write, format text, drop pictures, or
+                    embed a form directly on the page.
                   </p>
-                  <div className="mt-5 flex justify-center">
-                    <DropSlot
-                      id="slot:empty"
-                      active={dragActive}
-                      overId={overId}
-                    />
-                  </div>
-                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-[#75809A]">
-                    <span className="rounded-full bg-slate-100 px-3 py-1">
-                      Add Brand Header
-                    </span>
-                    <span className="rounded-full bg-slate-100 px-3 py-1">
-                      Add Hero Banner
-                    </span>
-                    <span className="rounded-full bg-slate-100 px-3 py-1">
-                      Add Embedded Form
-                    </span>
-                  </div>
                 </div>
               ) : null}
 
-              {items.length > 0 &&
-                blocks.map((block, blockIdx) => {
-                  const section = block.section;
-                  const sectionId = section
-                    ? getItemId(section)
-                    : `__default_${blockIdx}`;
-                  const collapsed = section
-                    ? !!collapsedSections[sectionId]
-                    : false;
-                  const sectionIndex = blocks.filter(
-                    (b, i) => b.section && i <= blockIdx,
-                  ).length;
-                  const blockOffset = blockOffsets[blockIdx];
+              {elementItems.map((item) => {
+                const el = item.element;
+                const elId = el.id;
+                const isOwn = item.origin === 'own';
+                const isLocked = !!item.locked;
+                const isSelected = selectedId === elId;
 
-                  return (
+                const handleUpdateProps = (
+                  propsPatch: Record<string, unknown>,
+                  coalesceKey?: string,
+                ) => {
+                  if (isLocked) return;
+                  if (isOwn && onUpdateOwnElement) {
+                    onUpdateOwnElement(
+                      elId,
+                      { props: propsPatch },
+                      coalesceKey,
+                    );
+                  } else if (!isOwn && onSetElementOverride) {
+                    onSetElementOverride(elId, propsPatch, coalesceKey);
+                  }
+                };
+
+                const handleUpdateElement = (
+                  patch: Partial<LayoutElement>,
+                  coalesceKey?: string,
+                ) => {
+                  if (isLocked || !isOwn || !onUpdateOwnElement) return;
+                  onUpdateOwnElement(elId, patch, coalesceKey);
+                };
+
+                return (
+                  <div
+                    key={elId}
+                    data-canvas-item-id={elId}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelect(elId);
+                    }}
+                    className={cn(
+                      'overflow-visible rounded-2xl border bg-white shadow-xs transition-all',
+                      isSelected
+                        ? 'border-[#2563EB] ring-2 ring-[#2563EB]/20'
+                        : 'border-[#E2E8F0] hover:border-[#93C5FD]',
+                      el.hidden && 'border-dashed opacity-55',
+                    )}
+                  >
+                    <SectionInlineToolbar
+                      element={el}
+                      settings={draft.settings}
+                      isOwn={isOwn}
+                      locked={isLocked}
+                      onUpdateElement={handleUpdateElement}
+                      onUpdateProps={handleUpdateProps}
+                      onMoveUp={
+                        onMoveItem ? () => onMoveItem(elId, 'up') : undefined
+                      }
+                      onMoveDown={
+                        onMoveItem ? () => onMoveItem(elId, 'down') : undefined
+                      }
+                      onDuplicate={
+                        isOwn
+                          ? () => {
+                              onSelect(elId);
+                              onDuplicateSelected();
+                            }
+                          : undefined
+                      }
+                      onToggleHidden={
+                        onToggleElementHidden
+                          ? () => onToggleElementHidden(elId, !el.hidden)
+                          : undefined
+                      }
+                      onRemove={
+                        isOwn ? () => onRemoveOwn(elId, 'element') : undefined
+                      }
+                    />
                     <div
-                      key={sectionId}
-                      className="dark:border-border dark:bg-card rounded-2xl border border-[#E5E9F2] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.03)]"
+                      style={{
+                        minHeight:
+                          liveSectionHeights[elId] !== undefined
+                            ? `${liveSectionHeights[elId]}px`
+                            : undefined,
+                      }}
                     >
-                      {section ? (
-                        <>
-                          <DropSlot
-                            id={`slot:${Math.max(0, blockOffset - 1)}`}
-                            active={dragActive}
-                            overId={overId}
-                          />
-                          <SortableSectionHeader
-                            section={
-                              section as ResolvedItem & { kind: 'element' }
-                            }
-                            sectionIndex={sectionIndex}
-                            selected={selectedId === getItemId(section)}
-                            collapsed={collapsed}
-                            onSelect={(id) => onSelect(id)}
-                            onToggle={() =>
-                              setCollapsedSections((s) => ({
-                                ...s,
-                                [sectionId]: !s[sectionId],
-                              }))
-                            }
-                            onRemoveOwn={onRemoveOwn}
-                            onDuplicateSelected={onDuplicateSelected}
-                            formId={formId}
-                          />
-                        </>
-                      ) : null}
-                      {!collapsed ? (
-                        <div className="p-4 md:p-5">
-                          {renderFieldList(
-                            block.items,
-                            blockOffset,
-                            blockIdx === blocks.length - 1,
-                          )}
-                        </div>
-                      ) : null}
+                      <EditableSectionBody
+                        element={
+                          liveSectionHeights[elId] !== undefined
+                            ? {
+                                ...el,
+                                props: {
+                                  ...(el.props ?? {}),
+                                  sectionMinHeight: liveSectionHeights[elId],
+                                },
+                              }
+                            : el
+                        }
+                        settings={draft.settings}
+                        disabled={isLocked}
+                        previewMode={previewMode}
+                        onUpdateProps={handleUpdateProps}
+                        formFields={
+                          el.type === 'form_section' ? formFields : undefined
+                        }
+                        onAddFormField={onAddFormField}
+                        onUpdateFormField={(key, patch) =>
+                          onUpdateOwnField?.(key, patch)
+                        }
+                        onRemoveFormField={(key) => onRemoveOwn(key, 'field')}
+                        onMoveFormField={(key, dir) => onMoveItem?.(key, dir)}
+                      />
                     </div>
-                  );
-                })}
+                    <SectionBottomResizeHandle
+                      disabled={isLocked}
+                      currentHeight={
+                        typeof el.props?.sectionMinHeight === 'number'
+                          ? el.props.sectionMinHeight
+                          : 0
+                      }
+                      onPreviewHeight={(h) =>
+                        setLiveSectionHeights((prev) => {
+                          if (h === null) {
+                            const next = { ...prev };
+                            delete next[elId];
+                            return next;
+                          }
+                          return { ...prev, [elId]: h };
+                        })
+                      }
+                      onCommitHeight={(h) =>
+                        handleUpdateProps({ sectionMinHeight: h })
+                      }
+                      onResetHeight={() =>
+                        handleUpdateProps({ sectionMinHeight: 0 })
+                      }
+                    />
+                  </div>
+                );
+              })}
 
-              <button
-                type="button"
-                onClick={onAddSection}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-[#B9AFFF] bg-[#FBFAFF] px-4 py-4 text-sm font-medium text-[#5945F5] transition-colors hover:bg-[#F1EEFF]"
-              >
-                <Plus className="size-4" />
-                Add a section
-              </button>
+              {/* Fallback for legacy forms that have fields without a form_section */}
+              {!hasFormSection && formFields.length > 0 ? (
+                <div className="rounded-2xl border border-[#E5E9F2] bg-white p-4 shadow-xs md:p-5">
+                  {renderFieldList(
+                    items.filter((i) => i.kind === 'field'),
+                    0,
+                    true,
+                  )}
+                </div>
+              ) : null}
+
+              {/* + Add Section with 4 Categories */}
+              <div className="space-y-2">
+                {addMenuOpen ? (
+                  <div className="rounded-2xl border border-[#C9D2E3] bg-white p-4 shadow-sm">
+                    <div className="mb-3 flex items-center justify-between">
+                      <span className="text-xs font-semibold text-[#17213D]">
+                        Choose section category
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setAddMenuOpen(false)}
+                        className="text-xs text-slate-500 hover:text-slate-800"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                      {SECTION_CATEGORIES.map((cat) => (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => {
+                            if (onAddSectionCategory) {
+                              onAddSectionCategory(cat.id);
+                            } else {
+                              onAddSection();
+                            }
+                            setAddMenuOpen(false);
+                          }}
+                          className="flex flex-col items-start rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-left transition-all hover:border-[#2563EB] hover:bg-blue-50/40"
+                        >
+                          <span className="text-sm font-semibold text-[#17213D]">
+                            {cat.label}
+                          </span>
+                          <span className="mt-1 text-[11px] leading-snug text-slate-500">
+                            {cat.description}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                <button
+                  type="button"
+                  onClick={() => setAddMenuOpen((v) => !v)}
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-[#93C5FD] bg-[#F8FAFF] px-4 py-4 text-sm font-semibold text-[#2563EB] transition-colors hover:bg-[#EFF6FF]"
+                >
+                  <Plus className="size-4" />
+                  Add Section
+                </button>
+              </div>
             </SortableContext>
           )}
         </div>
