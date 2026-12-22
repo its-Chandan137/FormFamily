@@ -1,6 +1,7 @@
 ﻿import { START_ANCHOR } from '@/lib/constants';
 import { resolveForm } from '@/lib/forms/resolve';
 import { createJsocLandingPageContent } from './jsocTemplate';
+import { createTechVedhasLandingPageContent } from './techvedhasTemplate';
 import type {
   FormContent,
   FormRecord,
@@ -1806,6 +1807,12 @@ const gratitudeDraft: FormContent = {
 const jsocContent = createJsocLandingPageContent();
 const jsocResolved = resolveForm([jsocContent], ['form_gratitude']);
 
+const techVedhasContent = createTechVedhasLandingPageContent();
+const techVedhasResolved = resolveForm(
+  [techVedhasContent],
+  ['form_techvedhas_clone'],
+);
+
 export const mockForms: FormRecord[] = [
   {
     id: 'form_gratitude',
@@ -1829,5 +1836,28 @@ export const mockForms: FormRecord[] = [
     draft: jsocContent,
     createdAt: iso('2026-12-08T09:00:00Z'),
     updatedAt: iso('2026-12-08T09:00:00Z'),
+  },
+  {
+    id: 'form_techvedhas_clone',
+    orgId: 'org_1',
+    parentFormId: null,
+    name: 'TechVedhas Clone',
+    familyName: 'TechVedhas Pages',
+    slug: 'techvedhas-clone',
+    publishedVersionId: 'ver_techvedhas_1',
+    versions: [
+      {
+        id: 'ver_techvedhas_1',
+        formId: 'form_techvedhas_clone',
+        versionNumber: 1,
+        status: 'published',
+        content: techVedhasContent,
+        resolvedSnapshot: techVedhasResolved,
+        publishedAt: iso('2026-12-21T08:00:00Z'),
+      },
+    ],
+    draft: techVedhasContent,
+    createdAt: iso('2026-12-21T08:00:00Z'),
+    updatedAt: iso('2026-12-21T08:00:00Z'),
   },
 ];

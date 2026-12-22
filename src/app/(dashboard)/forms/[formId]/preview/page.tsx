@@ -101,11 +101,22 @@ export default function FormPreviewPage() {
     resolved = null;
   }
 
+  const isFullPage = Boolean(
+    resolved?.items.some(
+      (item) => item.kind === 'element' && isPageSectionType(item.element.type),
+    ),
+  );
+
   const pageSections: PreviewSectionSummary[] = resolved
     ? resolved.items
         .filter(
           (item) =>
-            item.kind === 'element' && isPageSectionType(item.element.type),
+            item.kind === 'element' &&
+            (isPageSectionType(item.element.type) ||
+              (isFullPage &&
+                (item.element.type === 'section' ||
+                  item.element.type === 'richtext' ||
+                  item.element.type === 'heading'))),
         )
         .map((item) => {
           const el = (
@@ -114,12 +125,15 @@ export default function FormPreviewPage() {
               { kind: 'element' }
             >
           ).element;
+          const rawLabel = el.sectionLabel?.trim();
+          const registryLabel = SECTION_REGISTRY[el.type]?.label;
+          const label =
+            rawLabel && !(rawLabel === 'Body Section' && el.type !== 'section')
+              ? rawLabel
+              : registryLabel || el.type;
           return {
             id: el.id,
-            label:
-              el.sectionLabel?.trim() ||
-              SECTION_REGISTRY[el.type]?.label ||
-              el.type,
+            label,
             type: el.type,
             locked: Boolean(
               (
@@ -133,8 +147,6 @@ export default function FormPreviewPage() {
           };
         })
     : [];
-
-  const isFullPage = pageSections.length > 0;
 
   const persistOrder = async (nextDraft: FormContent, movedId: string) => {
     setActiveSectionId(movedId);
@@ -278,11 +290,11 @@ export default function FormPreviewPage() {
       </div>
       {resolved ? (
         isFullPage && showSectionOrder ? (
-          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
             <div
               onClickCapture={handlePreviewClick}
               className={cn(
-                'bg-background overflow-hidden rounded-lg border p-0',
+                'bg-background overflow-x-clip rounded-lg border p-0',
                 previewMode === 'mobile' ? 'mx-auto max-w-[390px]' : 'w-full',
               )}
             >
@@ -309,7 +321,7 @@ export default function FormPreviewPage() {
           <div
             onClickCapture={handlePreviewClick}
             className={cn(
-              'bg-background overflow-hidden rounded-lg border',
+              'bg-background overflow-x-clip rounded-lg border',
               isFullPage ? 'p-0' : 'p-4 sm:p-8',
               previewMode === 'mobile' ? 'mx-auto max-w-[390px]' : 'w-full',
             )}

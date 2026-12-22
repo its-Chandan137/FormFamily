@@ -45,6 +45,23 @@ const SECTION_FIELDS_GUIDE: Record<ElementType, string[]> = {
     'Intro footnote',
     'Stat cards (value + description for each)',
   ],
+  process_steps: [
+    'Eyebrow',
+    'Heading',
+    'Subtitle',
+    'Numbered step cards (title + description)',
+  ],
+  service_cards: [
+    'Eyebrow',
+    'Heading',
+    'Subtitle',
+    'Service cards (title, description, Read More link)',
+    'Optional bottom CTA button',
+  ],
+  contact_split: [
+    'Left dark support card (eyebrow, heading, copy, contact lines)',
+    'Right frosted card (heading, copy, CTA button)',
+  ],
   logo_strip: ['Heading', 'Subtitle', 'Partner names'],
   content_columns: [
     'Column 1: Heading, subheadings, paragraphs, bullets, footnote',

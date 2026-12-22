@@ -2,7 +2,9 @@
 
 import { useState } from 'react';
 import { z } from 'zod';
-import type { ResolvedForm, ResolvedItem } from '@/types';
+import type { FreeformBlock, ResolvedForm, ResolvedItem } from '@/types';
+import { getSectionAppearanceStyle } from '@/lib/builder/sectionStyles';
+import { FreeformObjectLayer } from '@/components/builder/FreeformObjectLayer';
 import {
   buildZodSchema,
   isVisibilityConditionMet,
@@ -162,19 +164,76 @@ export function FormRenderer({
         );
       case 'divider':
         return <hr key={renderKey} className={cn('border-border', fullSpan)} />;
-      case 'section':
-        return (
-          <div key={renderKey} className={cn('pt-2', fullSpan)}>
-            <h3 className="text-base font-medium">
-              {String(element.props.title ?? '')}
-            </h3>
-            {element.props.description ? (
-              <p className="text-muted-foreground text-sm">
-                {String(element.props.description)}
-              </p>
-            ) : null}
-          </div>
+      case 'section': {
+        const appearance = getSectionAppearanceStyle(
+          element.props,
+          resolved.settings,
         );
+        const bgMode =
+          typeof element.props.sectionBgMode === 'string'
+            ? element.props.sectionBgMode
+            : '';
+        const bgImageUrl =
+          typeof element.props.sectionBgImageUrl === 'string'
+            ? element.props.sectionBgImageUrl
+            : '';
+        const bgOverlayColor =
+          typeof element.props.sectionBgOverlayColor === 'string'
+            ? element.props.sectionBgOverlayColor
+            : '#0f172a';
+        const bgOverlayOpacity =
+          typeof element.props.sectionBgOverlayOpacity === 'number'
+            ? element.props.sectionBgOverlayOpacity
+            : 0.45;
+        const html =
+          typeof element.props.html === 'string' ? element.props.html : '';
+        const freeformBlocks = Array.isArray(element.props.freeformBlocks)
+          ? (element.props.freeformBlocks as FreeformBlock[])
+          : [];
+
+        return (
+          <section
+            key={renderKey}
+            style={appearance}
+            className={cn('relative overflow-hidden rounded-xl p-6', fullSpan)}
+          >
+            {bgMode === 'image' && bgImageUrl ? (
+              <div
+                aria-hidden
+                style={{
+                  backgroundColor: bgOverlayColor,
+                  opacity: bgOverlayOpacity,
+                }}
+                className="pointer-events-none absolute inset-0"
+              />
+            ) : null}
+            <div className="relative z-10">
+              {html ? (
+                <div
+                  className="prose prose-sm max-w-none"
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }}
+                />
+              ) : (
+                <>
+                  {element.props.title ? (
+                    <h3 className="text-base font-medium">
+                      {String(element.props.title)}
+                    </h3>
+                  ) : null}
+                  {element.props.description ? (
+                    <p className="text-muted-foreground text-sm">
+                      {String(element.props.description)}
+                    </p>
+                  ) : null}
+                </>
+              )}
+              {freeformBlocks.length > 0 ? (
+                <FreeformObjectLayer blocks={freeformBlocks} />
+              ) : null}
+            </div>
+          </section>
+        );
+      }
       default:
         return null;
     }
@@ -713,9 +772,19 @@ export function FormRenderer({
       </>
     );
 
+    const desktopCols = hasPageSectionsForField()
+      ? (resolved.settings.layoutColumns ?? 2)
+      : (resolved.settings.layoutColumns ?? 1);
+    const isFullWidthField = f.colSpan === 2 && desktopCols > 1;
+    const colSpanClass = isFullWidthField
+      ? previewMode === 'mobile'
+        ? 'col-span-full'
+        : 'md:col-span-2'
+      : '';
+
     if (f.type === 'checkbox' || f.type === 'toggle') {
       return (
-        <div key={renderKey} className={cn('space-y-1')}>
+        <div key={renderKey} className={cn('space-y-1', colSpanClass)}>
           {control}
           {messages}
         </div>
@@ -723,7 +792,7 @@ export function FormRenderer({
     }
 
     return (
-      <div key={renderKey} className="space-y-1">
+      <div key={renderKey} className={cn('space-y-1', colSpanClass)}>
         <FieldLabel label={f.label} required={f.required} htmlFor={id} />
         {control}
         {messages}
@@ -756,8 +825,17 @@ export function FormRenderer({
   const isFirstStep = !steps || currentStepIndex === 0;
   const isLastStep = !steps || currentStepIndex === steps.length - 1;
 
+  const hasPageSections = resolved.items.some(
+    (item) => item.kind === 'element' && isPageSectionType(item.element.type),
+  );
+  const hasPageSectionsForField = () => hasPageSections;
   const gridColumnsClass = (() => {
-    const desktop = resolved.settings.layoutColumns ?? 1;
+    const hasExplicitHalfRow = resolved.items.some(
+      (i) => i.kind === 'field' && i.field.colSpan === 1,
+    );
+    const desktop =
+      resolved.settings.layoutColumns ??
+      (hasPageSections || hasExplicitHalfRow ? 2 : 1);
     const mobile = resolved.settings.mobileLayoutColumns ?? 1;
     if (previewMode === 'mobile') {
       if (mobile <= 1) return 'space-y-5';
@@ -779,9 +857,6 @@ export function FormRenderer({
     return cn('grid gap-5', mobileClass, desktopClass);
   })();
 
-  const hasPageSections = resolved.items.some(
-    (item) => item.kind === 'element' && isPageSectionType(item.element.type),
-  );
   const hasFormSectionElement = stepItems.some(
     (item) => item.kind === 'element' && item.element.type === 'form_section',
   );
@@ -790,7 +865,9 @@ export function FormRenderer({
     const fieldItems = stepItems.filter((item) => item.kind === 'field');
     const nonPageElements = stepItems.filter(
       (item) =>
-        item.kind === 'element' && !isPageSectionType(item.element.type),
+        item.kind === 'element' &&
+        !isPageSectionType(item.element.type) &&
+        item.element.type !== 'section',
     );
     const accentColor = resolved.settings.accentColor || '#a52225';
 
@@ -874,7 +951,11 @@ export function FormRenderer({
       >
         {stepItems.map((item, idx) => {
           if (item.kind !== 'element') return null;
-          if (!isPageSectionType(item.element.type)) return null;
+          if (
+            !isPageSectionType(item.element.type) &&
+            item.element.type !== 'section'
+          )
+            return null;
           if (item.element.hidden) return null;
           if (
             !isVisibilityConditionMet(item.element.visibilityCondition, values)
@@ -890,7 +971,7 @@ export function FormRenderer({
               <div
                 key={`sec-${item.element.id}-${idx}`}
                 data-section-id={item.element.id}
-                className="scroll-mt-4"
+                className="scroll-mt-20"
               >
                 <PageSectionRenderer
                   element={item.element}
@@ -906,7 +987,7 @@ export function FormRenderer({
             <div
               key={`sec-${item.element.id}-${idx}`}
               data-section-id={item.element.id}
-              className="scroll-mt-4"
+              className="scroll-mt-20"
             >
               <PageSectionRenderer
                 element={item.element}

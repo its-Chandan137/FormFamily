@@ -215,7 +215,7 @@ export function PreviewSectionOrderPanel({
   return (
     <aside
       aria-label="Section order"
-      className="rounded-xl border border-[#E5E9F2] bg-[#FBFCFE] p-3.5 lg:sticky lg:top-6 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto"
+      className="rounded-xl border border-[#E5E9F2] bg-[#FBFCFE] p-3.5 lg:sticky lg:top-20 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto"
     >
       <div className="mb-3 flex items-start justify-between gap-2">
         <div>

@@ -19,7 +19,14 @@ import {
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { nanoid } from 'nanoid';
 import { toast } from 'sonner';
-import { ArrowLeft, Eye, History, MoreHorizontal, Save } from 'lucide-react';
+import {
+  ArrowLeft,
+  Eye,
+  History,
+  MoreHorizontal,
+  PanelRightOpen,
+  Save,
+} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -76,16 +83,18 @@ import type {
   LayoutElement,
   OwnField,
   ResolvedItem,
+  SectionCategory,
 } from '@/types';
 import {
   getDefaultElementProps,
   isPageSectionType,
+  SECTION_CATEGORIES,
   SECTION_REGISTRY,
 } from '@/lib/builder/sections';
 import { AutosaveIndicator } from './AutosaveIndicator';
 import { BuilderCanvas } from './BuilderCanvas';
-import { BuilderPalette, type PaletteItemDef } from './BuilderPalette';
-import { BuilderPropertiesPanel } from './BuilderPropertiesPanel';
+import { type PaletteItemDef } from './BuilderPalette';
+import { EditingGuidePanel } from './EditingGuidePanel';
 import { VersionHistoryDrawer } from './VersionHistoryDrawer';
 import {
   ImpactPreviewDialog,
@@ -413,6 +422,7 @@ export function BuilderEditor({ formId }: { formId: string }) {
   const [zoom, setZoom] = useState(100);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [propertiesSheetOpen, setPropertiesSheetOpen] = useState(false);
+  const [showEditingGuide, setShowEditingGuide] = useState(true);
 
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSavedJson = useRef<string>('');
@@ -644,6 +654,10 @@ export function BuilderEditor({ formId }: { formId: string }) {
   const doRetrySave = async () => {
     if (!form || !draft) return;
     const items = computeDraftImpactItems(draft, form, forms);
+    if (items.length === 0) {
+      await confirmSaveDraft();
+      return;
+    }
     setDraftImpactItems(items);
     setPropagateToDescendants(false);
     setSelectedPropagateIds(items.map((i) => i.formId));
@@ -1812,14 +1826,14 @@ export function BuilderEditor({ formId }: { formId: string }) {
       </div>
 
       <div
-        className="mx-4 mt-3 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 lg:hidden dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
+        className="mx-4 mt-3 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 md:hidden dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
         role="status"
       >
         Use a larger screen to edit this form. The builder requires a viewport
-        width of at least 1024px.
+        width of at least 768px.
       </div>
 
-      <div className="hidden min-h-0 flex-1 flex-col overflow-hidden lg:flex">
+      <div className="hidden min-h-0 flex-1 flex-col overflow-hidden md:flex">
         <DndContext
           sensors={sensors}
           collisionDetection={collisionDetection}
@@ -1830,28 +1844,6 @@ export function BuilderEditor({ formId }: { formId: string }) {
           autoScroll={{ threshold: { x: 0.15, y: 0.15 } }}
         >
           <div className="flex h-full min-h-0 min-w-0 flex-1 items-stretch gap-3 overflow-hidden p-3 md:gap-4 md:p-4">
-            <div className="flex h-full min-h-0 w-[248px] shrink-0 flex-col overflow-hidden xl:w-[268px]">
-              <BuilderPalette
-                items={PALETTE_ITEMS}
-                existingFieldKeys={existingFieldKeys}
-                canAddFields={canAddFields}
-                hideFormFields={hasPageSections}
-                onAdd={onAddClick}
-                canvasItems={resolved?.items ?? []}
-                selectedId={builder.selectedItemId}
-                onSelectCanvasItem={(id) => {
-                  selectItem(id);
-                  requestAnimationFrame(() => {
-                    document
-                      .querySelector(
-                        `[data-canvas-item-id="${CSS.escape(id)}"]`,
-                      )
-                      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                  });
-                }}
-              />
-            </div>
-
             <div className="flex h-full min-h-0 min-w-[550px] flex-1 flex-col overflow-hidden">
               <BuilderCanvas
                 formId={form.id}
@@ -1882,46 +1874,51 @@ export function BuilderEditor({ formId }: { formId: string }) {
                 previewResolved={previewResolved as any}
                 onAddSection={() =>
                   addPaletteItem(
-                    { kind: 'element', type: 'section', label: 'Section' },
+                    { kind: 'element', type: 'section', label: 'Body Section' },
                     null,
                   )
                 }
+                onAddSectionCategory={(category: SectionCategory) => {
+                  const catMeta = SECTION_CATEGORIES.find(
+                    (c) => c.id === category,
+                  );
+                  const type = catMeta?.defaultType ?? 'section';
+                  addPaletteItem(
+                    {
+                      kind: 'element',
+                      type,
+                      label: catMeta?.label ?? 'Section',
+                    },
+                    null,
+                  );
+                }}
+                onUpdateOwnElement={updateOwnElement}
+                onSetElementOverride={setElementOverride}
+                onAddFormField={(type, label) =>
+                  onAddClick({ kind: 'field', type, label })
+                }
+                onUpdateOwnField={updateOwnField}
               />
             </div>
 
-            <div className="hidden h-full min-h-0 w-[300px] shrink-0 flex-col overflow-hidden xl:flex xl:w-[340px]">
-              <BuilderPropertiesPanel
-                form={form}
-                draft={draft}
-                selectedItem={selectedItem as ResolvedItem | null}
-                resolvedItems={resolved?.items ?? []}
-                onUpdateOwnField={updateOwnField}
-                onUpdateOwnElement={updateOwnElement}
-                onSetElementOverride={setElementOverride}
-                onToggleElementHidden={toggleElementHidden}
-                onSetOverride={setOverride}
-                onResetInherited={resetInherited}
-                onToggleLock={toggleLock}
-                onRemoveOwn={removeOwn}
-                onUpdateSettings={updateSettings}
-                onClose={() => selectItem(null)}
-                onDuplicateSelected={onDuplicateSelected}
-                onAddStep={addStep}
-                onUpdateStep={updateStep}
-                onRemoveStep={removeStep}
-                onSetItemStepId={setItemStepId}
-                formName={form.name}
-                familyName={
-                  familyRoot?.familyName ?? familyRoot?.name ?? form.name
-                }
-                isRoot={!form.parentFormId}
-                onRenameForm={(name) => void renameForm(name)}
-                onRenameFamily={(name) => void renameFamily(name)}
-                paletteItems={PALETTE_ITEMS}
-                existingFieldKeys={existingFieldKeys}
-                onAddFormField={onAddClick}
-              />
-            </div>
+            {showEditingGuide ? (
+              <div className="hidden h-full min-h-0 w-[280px] shrink-0 flex-col overflow-hidden lg:flex xl:w-[300px]">
+                <EditingGuidePanel onHide={() => setShowEditingGuide(false)} />
+              </div>
+            ) : (
+              <div className="hidden shrink-0 items-start pt-1 lg:flex">
+                <button
+                  type="button"
+                  onClick={() => setShowEditingGuide(true)}
+                  aria-label="Show Editing Guide"
+                  title="Show Editing Guide"
+                  className="flex flex-col items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-2 py-3 text-xs font-semibold text-[#2563EB] shadow-xs transition-colors hover:bg-[#EFF6FF]"
+                >
+                  <PanelRightOpen className="size-4" />
+                  <span className="[writing-mode:vertical-rl]">Guide</span>
+                </button>
+              </div>
+            )}
           </div>
           <DragOverlay dropAnimation={null}>
             {activeId ? (
@@ -1936,54 +1933,6 @@ export function BuilderEditor({ formId }: { formId: string }) {
           </DragOverlay>
         </DndContext>
       </div>
-
-      <Sheet open={propertiesSheetOpen} onOpenChange={setPropertiesSheetOpen}>
-        <SheetContent
-          side="right"
-          className="w-[min(92vw,360px)] p-0 sm:max-w-[360px]"
-          showCloseButton={false}
-        >
-          <SheetHeader className="sr-only">
-            <SheetTitle>Field properties</SheetTitle>
-          </SheetHeader>
-          <div className="h-full min-h-0">
-            <BuilderPropertiesPanel
-              form={form}
-              draft={draft}
-              selectedItem={selectedItem as ResolvedItem | null}
-              resolvedItems={resolved?.items ?? []}
-              onUpdateOwnField={updateOwnField}
-              onUpdateOwnElement={updateOwnElement}
-              onSetElementOverride={setElementOverride}
-              onToggleElementHidden={toggleElementHidden}
-              onSetOverride={setOverride}
-              onResetInherited={resetInherited}
-              onToggleLock={toggleLock}
-              onRemoveOwn={removeOwn}
-              onUpdateSettings={updateSettings}
-              onClose={() => {
-                selectItem(null);
-                setPropertiesSheetOpen(false);
-              }}
-              onDuplicateSelected={onDuplicateSelected}
-              onAddStep={addStep}
-              onUpdateStep={updateStep}
-              onRemoveStep={removeStep}
-              onSetItemStepId={setItemStepId}
-              formName={form.name}
-              familyName={
-                familyRoot?.familyName ?? familyRoot?.name ?? form.name
-              }
-              isRoot={!form.parentFormId}
-              onRenameForm={(name) => void renameForm(name)}
-              onRenameFamily={(name) => void renameFamily(name)}
-              paletteItems={PALETTE_ITEMS}
-              existingFieldKeys={existingFieldKeys}
-              onAddFormField={onAddClick}
-            />
-          </div>
-        </SheetContent>
-      </Sheet>
 
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {announce}

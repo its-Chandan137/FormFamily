@@ -27,6 +27,34 @@ const FORBIDDEN_BLOCK_TAGS =
 const FORBIDDEN_VOID_TAGS =
   /<(script|style|iframe|object|embed|form)\b[^>]*\/?>/gi;
 
+const SAFE_STYLE_PROPS = new Set([
+  'color',
+  'background-color',
+  'font-size',
+  'font-family',
+  'text-align',
+  'font-weight',
+  'font-style',
+  'text-decoration',
+]);
+
+function sanitizeStyleAttr(rawStyle: string): string {
+  if (!rawStyle || /url\s*\(|expression\s*\(|javascript:/i.test(rawStyle)) {
+    return '';
+  }
+  const safeParts: string[] = [];
+  for (const decl of rawStyle.split(';')) {
+    const colon = decl.indexOf(':');
+    if (colon === -1) continue;
+    const prop = decl.slice(0, colon).trim().toLowerCase();
+    const val = decl.slice(colon + 1).trim();
+    if (!SAFE_STYLE_PROPS.has(prop) || !val) continue;
+    if (/[<>]/.test(val)) continue;
+    safeParts.push(`${prop}: ${val}`);
+  }
+  return safeParts.join('; ');
+}
+
 function sanitizeAttributes(tag: string, rawAttrs: string): string {
   if (!rawAttrs.trim()) return '';
   const kept: string[] = [];
@@ -36,7 +64,14 @@ function sanitizeAttributes(tag: string, rawAttrs: string): string {
   while ((match = attrRegex.exec(rawAttrs)) !== null) {
     const name = match[1].toLowerCase();
     const val = match[2] ?? match[3] ?? match[4] ?? '';
-    if (name.startsWith('on') || name === 'style') continue;
+    if (name.startsWith('on')) continue;
+    if (name === 'style') {
+      const safeStyle = sanitizeStyleAttr(val);
+      if (safeStyle) {
+        kept.push(`style="${safeStyle.replace(/"/g, '&quot;')}"`);
+      }
+      continue;
+    }
     if (name === 'class') {
       kept.push(`class="${val.replace(/"/g, '&quot;')}"`);
     } else if (

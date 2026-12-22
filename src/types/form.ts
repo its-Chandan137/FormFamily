@@ -14,6 +14,9 @@ export type PageSectionType =
   | 'testimonial'
   | 'icon_pillars'
   | 'stats_grid'
+  | 'process_steps'
+  | 'service_cards'
+  | 'contact_split'
   | 'logo_strip'
   | 'content_columns'
   | 'accordion'
@@ -23,6 +26,39 @@ export type PageSectionType =
 
 export type ElementType =
   'logo' | 'heading' | 'richtext' | 'divider' | 'section' | PageSectionType;
+
+export type SectionCategory = 'header' | 'body' | 'embedded_form' | 'footer';
+
+export interface FreeformBlock {
+  id: string;
+  kind: 'text' | 'image' | 'button';
+  /** Percentage from left (0-95) within the section canvas */
+  x: number;
+  /** Pixels from top within the section canvas */
+  y: number;
+  /** Width in pixels */
+  width: number;
+  /** Optional height in pixels (used when resized) */
+  height?: number;
+  /** Layer order */
+  zIndex?: number;
+  /** Rich HTML content for text blocks */
+  html?: string;
+  /** Image source URL or data URL for image blocks */
+  imageUrl?: string;
+  imageAlt?: string;
+  /** Optional click-through link URL for image blocks */
+  linkUrl?: string;
+  objectFit?: 'contain' | 'cover' | 'fill';
+  borderRadius?: number;
+  shadow?: boolean;
+  backgroundColor?: string;
+  padding?: number;
+  /** Button label, link & text color for button blocks */
+  label?: string;
+  href?: string;
+  textColor?: string;
+}
 
 export interface LayoutElement {
   id: string;

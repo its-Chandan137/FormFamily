@@ -242,13 +242,30 @@ export default function NewFormPage() {
           settings: {
             title: name.trim(),
             pageMode: 'page',
+            layoutColumns: 2,
+            mobileLayoutColumns: 1,
             primaryColor: themeColors.primaryColor,
             secondaryColor: themeColors.secondaryColor,
             accentColor: themeColors.accentColor,
             animationStyle,
           },
           ownFields: [],
-          elements: [],
+          elements:
+            path === 'blank'
+              ? [
+                  {
+                    id: `sec_${Date.now()}`,
+                    type: 'section',
+                    insertAfter: START_ANCHOR,
+                    hidden: false,
+                    sectionLabel: 'Body Section',
+                    props: {
+                      html: `<h2>${name.trim() || 'Welcome to your new page'}</h2><p>Click directly here to edit text like MS Word, select any words to format them, or use the toolbar above to add pictures, change the background, or turn this into any section style.</p>`,
+                      freeformBlocks: [],
+                    },
+                  },
+                ]
+              : [],
           overrides: {},
           locks: [],
         };
