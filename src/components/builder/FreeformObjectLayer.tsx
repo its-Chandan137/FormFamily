@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import type { FreeformBlock } from '@/types';
 import { sanitizeHtml } from '@/lib/sanitize-html';
-import { cn } from '@/lib/utils';
+import { cn, readFileAsDataUrl } from '@/lib/utils';
 import { WordRichTextEditor } from './WordRichTextEditor';
 
 interface FreeformObjectLayerProps {
@@ -208,14 +208,9 @@ export function FreeformObjectLayer({
   };
 
   const handleImageFile = (blockId: string, file: File | undefined) => {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        updateBlock(blockId, { imageUrl: reader.result });
-      }
-    };
-    reader.readAsDataURL(file);
+    readFileAsDataUrl(file, (dataUrl) => {
+      updateBlock(blockId, { imageUrl: dataUrl });
+    });
   };
 
   // Compute needed height so blocks never clip off the bottom

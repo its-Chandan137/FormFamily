@@ -1319,9 +1319,9 @@ export function BuilderCanvas({
                       onSelect(elId);
                     }}
                     className={cn(
-                      'overflow-visible rounded-2xl border bg-white shadow-xs transition-all',
+                      'relative overflow-visible rounded-2xl border bg-white shadow-xs transition-all focus-within:z-40',
                       isSelected
-                        ? 'border-[#2563EB] ring-2 ring-[#2563EB]/20'
+                        ? 'z-30 border-[#2563EB] ring-2 ring-[#2563EB]/20'
                         : 'border-[#E2E8F0] hover:border-[#93C5FD]',
                       el.hidden && 'border-dashed opacity-55',
                     )}

@@ -30,7 +30,7 @@ import {
   SECTION_REGISTRY,
 } from '@/lib/builder/sections';
 import { GRADIENT_PRESETS } from '@/lib/builder/sectionStyles';
-import { cn } from '@/lib/utils';
+import { cn, readFileAsDataUrl } from '@/lib/utils';
 
 interface SectionInlineToolbarProps {
   element: LayoutElement;
@@ -223,28 +223,16 @@ export function SectionInlineToolbar({
   };
 
   const handleUploadPicture = (file: File | undefined) => {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        addFreeformImage(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    readFileAsDataUrl(file, addFreeformImage);
   };
 
   const handleUploadBgImage = (file: File | undefined) => {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        onUpdateProps({
-          sectionBgMode: 'image',
-          sectionBgImageUrl: reader.result,
-        });
-      }
-    };
-    reader.readAsDataURL(file);
+    readFileAsDataUrl(file, (dataUrl) => {
+      onUpdateProps({
+        sectionBgMode: 'image',
+        sectionBgImageUrl: dataUrl,
+      });
+    });
   };
 
   const themeSwatches = Array.from(

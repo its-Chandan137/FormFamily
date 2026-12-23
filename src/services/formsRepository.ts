@@ -62,8 +62,19 @@ export interface FormsRepository {
   setDebugFailNextDraftSave(enabled: boolean): void;
 }
 
-let store: FormRecord[] = [];
+const STORAGE_KEY = 'formfamily.forms.v1';
+
+const globalStoreHost = globalThis as typeof globalThis & {
+  __formFamilyFormsStore?: FormRecord[];
+};
+
+let store: FormRecord[] = globalStoreHost.__formFamilyFormsStore ?? [];
 let failNextDraftSave = false;
+
+function setStore(next: FormRecord[]): void {
+  store = next;
+  globalStoreHost.__formFamilyFormsStore = next;
+}
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -74,23 +85,65 @@ async function withDelay<T>(fn: () => T): Promise<T> {
   return fn();
 }
 
+function persistFormsToStorage(forms: FormRecord[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(forms));
+  } catch {
+    // Ignore storage quota / private mode errors gracefully
+  }
+}
+
+function loadFormsFromStorage(): FormRecord[] | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as FormRecord[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+function ensureStoreHydrated(): void {
+  if (store.length > 0) return;
+  const saved = loadFormsFromStorage();
+  if (saved && saved.length > 0) {
+    setStore(saved);
+  }
+}
+
 export function createInMemoryFormsRepository(
   initial: FormRecord[] = [],
 ): FormsRepository {
-  store = clone(initial);
+  if (initial.length > 0) {
+    setStore(clone(initial));
+  } else {
+    ensureStoreHydrated();
+  }
 
   return {
     setDebugFailNextDraftSave(enabled: boolean) {
       failNextDraftSave = enabled;
     },
     async list() {
-      return withDelay(() => clone(store));
+      return withDelay(() => {
+        ensureStoreHydrated();
+        return clone(store);
+      });
     },
     async getById(id) {
-      return withDelay(() => clone(store.find((f) => f.id === id) ?? null));
+      return withDelay(() => {
+        ensureStoreHydrated();
+        return clone(store.find((f) => f.id === id) ?? null);
+      });
     },
     async getBySlug(slug) {
-      return withDelay(() => clone(store.find((f) => f.slug === slug) ?? null));
+      return withDelay(() => {
+        ensureStoreHydrated();
+        return clone(store.find((f) => f.slug === slug) ?? null);
+      });
     },
     async create(input) {
       return withDelay(() => {
@@ -131,7 +184,8 @@ export function createInMemoryFormsRepository(
           createdAt: now,
           updatedAt: now,
         };
-        store = [...store, form];
+        setStore([...store, form]);
+        persistFormsToStorage(store);
         return clone(form);
       });
     },
@@ -141,6 +195,7 @@ export function createInMemoryFormsRepository(
           failNextDraftSave = false;
           throw new Error('Simulated autosave failure (debug flag)');
         }
+        ensureStoreHydrated();
         const idx = store.findIndex((f) => f.id === formId);
         if (idx === -1) throw new Error('Form not found');
         const updated: FormRecord = {
@@ -151,12 +206,14 @@ export function createInMemoryFormsRepository(
             : {}),
           updatedAt: new Date().toISOString(),
         };
-        store = store.map((f) => (f.id === formId ? updated : f));
+        setStore(store.map((f) => (f.id === formId ? updated : f)));
+        persistFormsToStorage(store);
         return clone(updated);
       });
     },
     async updateMeta(formId, patch) {
       return withDelay(() => {
+        ensureStoreHydrated();
         const idx = store.findIndex((f) => f.id === formId);
         if (idx === -1) throw new Error('Form not found');
         const name =
@@ -175,28 +232,34 @@ export function createInMemoryFormsRepository(
           ...(patch.familyName !== undefined ? { familyName } : {}),
           updatedAt: new Date().toISOString(),
         };
-        store = store.map((f) => (f.id === formId ? updated : f));
+        setStore(store.map((f) => (f.id === formId ? updated : f)));
+        persistFormsToStorage(store);
         return clone(updated);
       });
     },
     async save(form) {
       return withDelay(() => {
+        ensureStoreHydrated();
         const idx = store.findIndex((f) => f.id === form.id);
-        if (idx === -1) store = [...store, clone(form)];
-        else store = store.map((f) => (f.id === form.id ? clone(form) : f));
+        if (idx === -1) setStore([...store, clone(form)]);
+        else setStore(store.map((f) => (f.id === form.id ? clone(form) : f)));
+        persistFormsToStorage(store);
         return clone(form);
       });
     },
     async saveMany(forms) {
       return withDelay(() => {
+        ensureStoreHydrated();
         const map = new Map(store.map((f) => [f.id, f]));
         for (const form of forms) map.set(form.id, clone(form));
-        store = Array.from(map.values());
+        setStore(Array.from(map.values()));
+        persistFormsToStorage(store);
         return clone(forms);
       });
     },
     async publish(formId, options) {
       return withDelay(() => {
+        ensureStoreHydrated();
         const idx = store.findIndex((f) => f.id === formId);
         if (idx === -1) throw new Error('Form not found');
         const form = store[idx];
@@ -222,12 +285,14 @@ export function createInMemoryFormsRepository(
           pendingPropagation: null,
           updatedAt: new Date().toISOString(),
         };
-        store = store.map((f) => (f.id === formId ? updated : f));
+        setStore(store.map((f) => (f.id === formId ? updated : f)));
+        persistFormsToStorage(store);
         return clone(updated);
       });
     },
     async detach(formId) {
       return withDelay(() => {
+        ensureStoreHydrated();
         const idx = store.findIndex((f) => f.id === formId);
         if (idx === -1) throw new Error('Form not found');
         const updated: FormRecord = {
@@ -235,23 +300,44 @@ export function createInMemoryFormsRepository(
           parentFormId: null,
           updatedAt: new Date().toISOString(),
         };
-        store = store.map((f) => (f.id === formId ? updated : f));
+        setStore(store.map((f) => (f.id === formId ? updated : f)));
+        persistFormsToStorage(store);
         return clone(updated);
       });
     },
     async delete(formId, _options) {
       await withDelay(() => {
-        store = store.filter((f) => f.id !== formId);
+        ensureStoreHydrated();
+        setStore(store.filter((f) => f.id !== formId));
+        persistFormsToStorage(store);
       });
     },
     async reset() {
       await withDelay(() => {
-        store = [];
+        setStore([]);
+        if (typeof window !== 'undefined') {
+          try {
+            window.localStorage.removeItem(STORAGE_KEY);
+          } catch {
+            // ignore
+          }
+        }
       });
     },
     async seed(forms) {
       await withDelay(() => {
-        store = clone(forms);
+        const saved = loadFormsFromStorage();
+        if (saved && saved.length > 0) {
+          const byId = new Map(saved.map((f) => [f.id, f]));
+          for (const seedForm of forms) {
+            if (!byId.has(seedForm.id)) {
+              byId.set(seedForm.id, clone(seedForm));
+            }
+          }
+          setStore(Array.from(byId.values()));
+        } else {
+          setStore(clone(forms));
+        }
       });
     },
   };

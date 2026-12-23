@@ -36,11 +36,18 @@ export {
 } from './chain';
 export {
   applyConflictMerges,
+  applyParentChangesToDescendantContent,
+  computeParentChangeSet,
+  findDeletedItemConflicts,
   findPublishKeyConflicts,
   getChainForContent,
   publishFormWithPropagation,
   resolveWithContent,
 } from './publish-flow';
-export type { KeyConflict } from './publish-flow';
+export type {
+  DeletedItemConflict,
+  KeyConflict,
+  PublishPropagationOptions,
+} from './publish-flow';
 export { getFormStatus, getFormStatusLabel, isNeverPublished } from './status';
 export type { FormStatus } from './status';

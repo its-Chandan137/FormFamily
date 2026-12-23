@@ -1,4 +1,5 @@
 import type {
+  DeletedItemResolution,
   Form,
   FormContent,
   FormRecord,
@@ -33,7 +34,14 @@ export function getChainForContent(
       ? (f.versions.find((v) => v.id === pinnedVersionId)?.content ?? null)
       : null;
     const published = getPublishedContent(f);
+    const draftPropagatedToChild =
+      Boolean(options?.allowAncestorDraftFallback) &&
+      Boolean(f.draft) &&
+      Boolean(f.pendingPropagation?.propagateToDescendants) &&
+      ((f.pendingPropagation?.selectedFormIds?.length ?? 0) === 0 ||
+        Boolean(f.pendingPropagation?.selectedFormIds?.includes(formId)));
     const c =
+      (draftPropagatedToChild ? f.draft : null) ??
       pinned ??
       published ??
       (options?.allowAncestorDraftFallback ? (f.draft ?? null) : null);
@@ -194,20 +202,193 @@ function changedSettingKeys(
   return changed;
 }
 
-function applyParentChangesToDescendantContent(
+export interface DeletedItemConflict {
+  descendantId: string;
+  descendantName: string;
+  itemId: string;
+  kind: 'element' | 'field';
+  label: string;
+  childAction?: 'deleted' | 'edited';
+  parentAction?: 'edited' | 'deleted';
+}
+
+function hasSubstantiveFieldOverride(
+  ov: Record<string, unknown> | undefined,
+): boolean {
+  if (!ov) return false;
+  return Object.entries(ov).some(
+    ([, v]) => v !== undefined && v !== null && v !== false,
+  );
+}
+
+function hasSubstantiveElementOverride(
+  ov: Record<string, unknown> | undefined,
+): boolean {
+  if (!ov) return false;
+  if (ov.hidden === true) return true;
+  if (typeof ov.sectionLabel === 'string' && ov.sectionLabel.trim())
+    return true;
+  if (
+    ov.props &&
+    typeof ov.props === 'object' &&
+    Object.keys(ov.props as Record<string, unknown>).length > 0
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Finds sections/elements or fields that were modified OR deleted in the parent's
+ * `newContent` (compared to its last published version) while having been
+ * deleted (`hidden: true`) or edited (overridden) in a descendant.
+ */
+export function findDeletedItemConflicts(
+  forms: FormRecord[],
+  formId: string,
+  newContent: FormContent,
+): DeletedItemConflict[] {
+  const form = forms.find((f) => f.id === formId);
+  if (!form) return [];
+  const oldPublished = getPublishedContent(form);
+  if (!oldPublished) return [];
+
+  const oldFields = new Map(
+    (oldPublished.ownFields ?? []).map((f) => [f.key, f]),
+  );
+  const newFields = new Map(
+    (newContent.ownFields ?? []).map((f) => [f.key, f]),
+  );
+  const changedFieldEntries: Array<{
+    key: string;
+    label: string;
+    parentAction: 'edited' | 'deleted';
+  }> = [];
+  for (const [key, prev] of oldFields.entries()) {
+    const curr = newFields.get(key);
+    if (!curr) {
+      changedFieldEntries.push({
+        key,
+        label: prev.label || key,
+        parentAction: 'deleted',
+      });
+    } else if (JSON.stringify(prev) !== JSON.stringify(curr)) {
+      changedFieldEntries.push({
+        key,
+        label: curr.label || key,
+        parentAction: 'edited',
+      });
+    }
+  }
+
+  const oldElements = new Map(
+    (oldPublished.elements ?? []).map((e) => [e.id, e]),
+  );
+  const newElements = new Map(
+    (newContent.elements ?? []).map((e) => [e.id, e]),
+  );
+  const changedElementEntries: Array<{
+    id: string;
+    label: string;
+    parentAction: 'edited' | 'deleted';
+  }> = [];
+  for (const [id, prev] of oldElements.entries()) {
+    const curr = newElements.get(id);
+    if (!curr) {
+      changedElementEntries.push({
+        id,
+        label: prev.sectionLabel?.trim() || prev.type,
+        parentAction: 'deleted',
+      });
+    } else if (JSON.stringify(prev) !== JSON.stringify(curr)) {
+      changedElementEntries.push({
+        id,
+        label: curr.sectionLabel?.trim() || curr.type,
+        parentAction: 'edited',
+      });
+    }
+  }
+
+  if (changedFieldEntries.length === 0 && changedElementEntries.length === 0) {
+    return [];
+  }
+
+  const descendants = getDescendants(forms as unknown as Form[], formId);
+  const conflicts: DeletedItemConflict[] = [];
+  for (const dId of descendants) {
+    const d = forms.find((f) => f.id === dId);
+    if (!d) continue;
+    const dContent = d.draft ?? getPublishedContent(d);
+    if (!dContent) continue;
+
+    for (const el of changedElementEntries) {
+      const ov = dContent.elementOverrides?.[el.id] as
+        Record<string, unknown> | undefined;
+      if (hasSubstantiveElementOverride(ov)) {
+        const isDeleted = ov?.hidden === true;
+        conflicts.push({
+          descendantId: dId,
+          descendantName: d.name,
+          itemId: el.id,
+          kind: 'element',
+          label: el.label,
+          childAction: isDeleted ? 'deleted' : 'edited',
+          parentAction: el.parentAction,
+        });
+      }
+    }
+
+    for (const f of changedFieldEntries) {
+      const ov = dContent.overrides?.[f.key] as
+        Record<string, unknown> | undefined;
+      if (hasSubstantiveFieldOverride(ov)) {
+        const isDeleted = ov?.hidden === true;
+        conflicts.push({
+          descendantId: dId,
+          descendantName: d.name,
+          itemId: f.key,
+          kind: 'field',
+          label: f.label,
+          childAction: isDeleted ? 'deleted' : 'edited',
+          parentAction: f.parentAction,
+        });
+      }
+    }
+  }
+  return conflicts;
+}
+
+export function applyParentChangesToDescendantContent(
   content: FormContent,
   changes: {
     fieldKeys: Set<string>;
     elementIds: Set<string>;
     settingKeys: Set<string>;
   },
+  deletedResolutions?: Record<string, DeletedItemResolution>,
 ): FormContent {
   const next = clone(content);
 
   if (next.overrides) {
     for (const key of changes.fieldKeys) {
       if (key in next.overrides) {
-        delete next.overrides[key];
+        const ov = next.overrides[key];
+        const isDeletedInChild = ov?.hidden === true;
+        const hasEditInChild = hasSubstantiveFieldOverride(
+          ov as Record<string, unknown> | undefined,
+        );
+        const resolution = deletedResolutions?.[key];
+        if (
+          isDeletedInChild &&
+          (resolution ?? 'keep_deleted') === 'keep_deleted'
+        ) {
+          next.overrides[key] = { hidden: true };
+        } else if (hasEditInChild && resolution === 'keep_deleted') {
+          // Preserve child's own edit override
+          next.overrides[key] = ov;
+        } else {
+          delete next.overrides[key];
+        }
       }
     }
   }
@@ -215,7 +396,23 @@ function applyParentChangesToDescendantContent(
   if (next.elementOverrides) {
     for (const id of changes.elementIds) {
       if (id in next.elementOverrides) {
-        delete next.elementOverrides[id];
+        const ov = next.elementOverrides[id];
+        const isDeletedInChild = ov?.hidden === true;
+        const hasEditInChild = hasSubstantiveElementOverride(
+          ov as Record<string, unknown> | undefined,
+        );
+        const resolution = deletedResolutions?.[id];
+        if (
+          isDeletedInChild &&
+          (resolution ?? 'keep_deleted') === 'keep_deleted'
+        ) {
+          next.elementOverrides[id] = { hidden: true };
+        } else if (hasEditInChild && resolution === 'keep_deleted') {
+          // Preserve child's own edit override
+          next.elementOverrides[id] = ov;
+        } else {
+          delete next.elementOverrides[id];
+        }
       }
     }
   }
@@ -246,6 +443,26 @@ export interface PublishPropagationOptions {
   propagateToDescendants?: boolean;
   /** When provided, propagate only to these descendant form IDs. */
   propagateToDescendantIds?: string[];
+  /** Per-descendant resolution for parent-modified items that were deleted/hidden in that child. */
+  deletedItemResolutions?: Record<
+    string,
+    Record<string, DeletedItemResolution>
+  >;
+}
+
+export function computeParentChangeSet(
+  before: FormContent | null,
+  after: FormContent,
+): {
+  fieldKeys: Set<string>;
+  elementIds: Set<string>;
+  settingKeys: Set<string>;
+} {
+  return {
+    fieldKeys: changedOwnFieldKeys(before, after),
+    elementIds: changedElementIds(before, after),
+    settingKeys: changedSettingKeys(before, after),
+  };
 }
 
 export function publishFormWithPropagation(
@@ -260,11 +477,7 @@ export function publishFormWithPropagation(
   if (!content) throw new Error('No unpublished changes to publish');
 
   const oldPublished = getPublishedContent(form);
-  const parentChanges = {
-    fieldKeys: changedOwnFieldKeys(oldPublished, content),
-    elementIds: changedElementIds(oldPublished, content),
-    settingKeys: changedSettingKeys(oldPublished, content),
-  };
+  const parentChanges = computeParentChangeSet(oldPublished, content);
 
   // publish this form
   const versionNumber = (form.versions.at(-1)?.versionNumber ?? 0) + 1;
@@ -309,9 +522,15 @@ export function publishFormWithPropagation(
       };
 
       // Apply the parent's changed items to this selected descendant by clearing
-      // child overrides that mask those specific parent changes.
+      // child overrides that mask those specific parent changes (respecting
+      // keep_deleted choices for items deleted in the child).
+      const descDeletedResolutions = options?.deletedItemResolutions?.[dId];
       if (d.draft) {
-        d.draft = applyParentChangesToDescendantContent(d.draft, parentChanges);
+        d.draft = applyParentChangesToDescendantContent(
+          d.draft,
+          parentChanges,
+          descDeletedResolutions,
+        );
       }
       if (d.publishedVersionId) {
         const pub = d.versions.find((v) => v.id === d.publishedVersionId);
@@ -319,6 +538,7 @@ export function publishFormWithPropagation(
           pub.content = applyParentChangesToDescendantContent(
             pub.content,
             parentChanges,
+            descDeletedResolutions,
           );
         }
       } else if (!d.draft) {

@@ -13,13 +13,23 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import type { DeletedItemResolution } from '@/types';
 import type { DescribedChange } from '@/lib/forms';
+
+export interface DeletedInChildItem {
+  itemId: string;
+  kind: 'element' | 'field';
+  label: string;
+  childAction?: 'deleted' | 'edited';
+  parentAction?: 'edited' | 'deleted';
+}
 
 export interface ImpactFormChange {
   formId: string;
   formName: string;
   changes: DescribedChange[];
   hasKeyConflict?: boolean;
+  deletedInChildItems?: DeletedInChildItem[];
 }
 
 function formatChange(change: DescribedChange): string {
@@ -67,6 +77,8 @@ export function ImpactPreviewDialog({
   mode = 'publish',
   selectedFormIds,
   onSelectedFormIdsChange,
+  deletedItemResolutions,
+  onDeletedItemResolutionChange,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -78,6 +90,15 @@ export function ImpactPreviewDialog({
   mode?: 'publish' | 'draft';
   selectedFormIds?: string[];
   onSelectedFormIdsChange?: (ids: string[]) => void;
+  deletedItemResolutions?: Record<
+    string,
+    Record<string, DeletedItemResolution>
+  >;
+  onDeletedItemResolutionChange?: (
+    formId: string,
+    itemId: string,
+    resolution: DeletedItemResolution,
+  ) => void;
 }) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
@@ -177,6 +198,12 @@ export function ImpactPreviewDialog({
                       Existing inheriting forms will be updated to use this
                       newly published parent version, so they receive the parent
                       changes.
+                      {isDraft ? (
+                        <span className="mt-1 block font-medium text-blue-700">
+                          Child page drafts &amp; previews update immediately
+                          when you save.
+                        </span>
+                      ) : null}
                     </div>
                     {propagateToDescendants && onSelectedFormIdsChange ? (
                       <div className="text-muted-foreground mt-2 text-xs">
@@ -245,6 +272,17 @@ export function ImpactPreviewDialog({
                             <AlertTriangle className="size-3" /> Key conflict
                           </Badge>
                         ) : null}
+                        {item.deletedInChildItems &&
+                        item.deletedInChildItems.length > 0 ? (
+                          <Badge
+                            variant="outline"
+                            className="gap-1 border-amber-300 bg-amber-50 text-amber-800"
+                          >
+                            <AlertTriangle className="size-3" />{' '}
+                            {item.deletedInChildItems.length} child conflict
+                            {item.deletedInChildItems.length === 1 ? '' : 's'}
+                          </Badge>
+                        ) : null}
                       </div>
                       <Badge variant="secondary" className="shrink-0">
                         {item.changes.length} change
@@ -253,7 +291,88 @@ export function ImpactPreviewDialog({
                     </button>
                   </div>
                   {isOpen ? (
-                    <div className="border-t px-3 py-2">
+                    <div className="space-y-3 border-t px-3 py-2">
+                      {item.deletedInChildItems &&
+                      item.deletedInChildItems.length > 0 ? (
+                        <div className="rounded-md border border-amber-200 bg-amber-50/70 p-2.5 text-sm">
+                          <div className="mb-1.5 flex items-center gap-1.5 font-medium text-amber-900">
+                            <AlertTriangle className="size-3.5 shrink-0 text-amber-600" />
+                            Child customizations / deletions in {item.formName}
+                          </div>
+                          <p className="mb-2 text-xs text-amber-800">
+                            You edited or deleted items on the parent that were
+                            edited or deleted on this child page. Choose how to
+                            handle each item:
+                          </p>
+                          <div className="space-y-2">
+                            {item.deletedInChildItems.map((dItem) => {
+                              const currentRes: DeletedItemResolution =
+                                deletedItemResolutions?.[item.formId]?.[
+                                  dItem.itemId
+                                ] ?? 'keep_deleted';
+                              const isChildEdit =
+                                dItem.childAction === 'edited';
+                              const isParentDelete =
+                                dItem.parentAction === 'deleted';
+                              return (
+                                <div
+                                  key={dItem.itemId}
+                                  className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-200/80 bg-white px-2.5 py-1.5"
+                                >
+                                  <span className="text-xs font-medium text-slate-800">
+                                    {isChildEdit ? 'Edited' : 'Deleted'} in
+                                    child (
+                                    {dItem.kind === 'element'
+                                      ? 'Section'
+                                      : 'Field'}
+                                    ): {dItem.label}
+                                  </span>
+                                  <div className="flex items-center gap-3 text-xs">
+                                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-700">
+                                      <input
+                                        type="radio"
+                                        name={`del-res-${item.formId}-${dItem.itemId}`}
+                                        checked={currentRes === 'keep_deleted'}
+                                        onChange={() =>
+                                          onDeletedItemResolutionChange?.(
+                                            item.formId,
+                                            dItem.itemId,
+                                            'keep_deleted',
+                                          )
+                                        }
+                                      />
+                                      {isChildEdit
+                                        ? "Keep child's edit"
+                                        : 'Keep deleted'}
+                                    </label>
+                                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-700">
+                                      <input
+                                        type="radio"
+                                        name={`del-res-${item.formId}-${dItem.itemId}`}
+                                        checked={
+                                          currentRes === 'restore_and_update'
+                                        }
+                                        onChange={() =>
+                                          onDeletedItemResolutionChange?.(
+                                            item.formId,
+                                            dItem.itemId,
+                                            'restore_and_update',
+                                          )
+                                        }
+                                      />
+                                      {isParentDelete
+                                        ? 'Remove from child'
+                                        : isChildEdit
+                                          ? 'Overwrite with parent'
+                                          : 'Restore & update'}
+                                    </label>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : null}
                       {item.changes.length === 0 ? (
                         <p className="text-muted-foreground text-sm">
                           No visible field-level diff detected, but this form
@@ -288,7 +407,7 @@ export function ImpactPreviewDialog({
               </Button>
               <Button onClick={onContinue}>
                 {propagateToDescendants
-                  ? 'Save (apply to all on publish)'
+                  ? 'Save & apply to selected'
                   : 'Save draft'}
               </Button>
             </>

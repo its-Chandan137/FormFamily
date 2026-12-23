@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { Extension, Mark, mergeAttributes } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
@@ -177,8 +178,15 @@ export function WordRichTextEditor({
   const toolbarMode = floatingToolbar ?? (alwaysShowToolbar ? 'inline' : 'top');
   const [focused, setFocused] = useState(false);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const toolbarRef = useRef<HTMLDivElement | null>(null);
   const pickingColorRef = useRef(false);
   const savedSelectionRef = useRef<{ from: number; to: number } | null>(null);
+  const [portalPos, setPortalPos] = useState<{
+    top?: number;
+    bottom?: number;
+    left: number;
+    maxWidth: number;
+  } | null>(null);
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -226,6 +234,44 @@ export function WordRichTextEditor({
     if (!editor) return;
     editor.setEditable(!disabled);
   }, [disabled, editor]);
+
+  const showToolbar =
+    Boolean(editor) && !disabled && (alwaysShowToolbar || focused);
+
+  useEffect(() => {
+    if (!showToolbar || toolbarMode === 'inline') return;
+    const updatePos = () => {
+      const rect = wrapperRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const maxWidth = Math.min(560, window.innerWidth - 24);
+      const left = Math.max(
+        12,
+        Math.min(window.innerWidth - maxWidth - 12, rect.left),
+      );
+      if (toolbarMode === 'bottom') {
+        const fitsBelow = rect.bottom + 110 < window.innerHeight;
+        setPortalPos(
+          fitsBelow
+            ? { top: rect.bottom + 8, left, maxWidth }
+            : { bottom: window.innerHeight - rect.top + 8, left, maxWidth },
+        );
+      } else {
+        const fitsAbove = rect.top > 120;
+        setPortalPos(
+          fitsAbove
+            ? { bottom: window.innerHeight - rect.top + 8, left, maxWidth }
+            : { top: rect.bottom + 8, left, maxWidth },
+        );
+      }
+    };
+    updatePos();
+    window.addEventListener('scroll', updatePos, true);
+    window.addEventListener('resize', updatePos);
+    return () => {
+      window.removeEventListener('scroll', updatePos, true);
+      window.removeEventListener('resize', updatePos);
+    };
+  }, [showToolbar, toolbarMode]);
 
   if (!editor) {
     return (
@@ -304,8 +350,6 @@ export function WordRichTextEditor({
       .run();
   };
 
-  const showToolbar = !disabled && (alwaysShowToolbar || focused);
-
   const btnCls = (active: boolean) =>
     cn(
       'inline-flex h-7 min-w-7 items-center justify-center rounded px-1.5 text-xs font-medium transition-colors',
@@ -327,262 +371,292 @@ export function WordRichTextEditor({
       onBlurCapture={(e) => {
         if (pickingColorRef.current) return;
         const next = e.relatedTarget as Node | null;
-        if (next && wrapperRef.current?.contains(next)) return;
+        if (
+          next &&
+          (wrapperRef.current?.contains(next) ||
+            toolbarRef.current?.contains(next))
+        ) {
+          return;
+        }
         setTimeout(() => {
           if (pickingColorRef.current) return;
-          if (!wrapperRef.current?.contains(document.activeElement)) {
+          const active = document.activeElement;
+          if (
+            !wrapperRef.current?.contains(active) &&
+            !toolbarRef.current?.contains(active)
+          ) {
             setFocused(false);
           }
         }, 120);
       }}
     >
-      {showToolbar ? (
-        <div
-          className={cn(
-            'z-50 flex flex-wrap items-center gap-1 rounded-lg border border-slate-200 bg-white/95 p-1.5 shadow-lg backdrop-blur-xs',
-            toolbarMode === 'inline' && 'relative z-30 mb-2',
-            toolbarMode === 'top' &&
-              'absolute bottom-full left-0 mb-3 w-max max-w-[min(560px,80vw)]',
-            toolbarMode === 'bottom' &&
-              'absolute top-full left-0 mt-2 w-max max-w-[min(560px,80vw)]',
-          )}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => e.stopPropagation()}
-          onMouseDown={(e) => {
-            e.stopPropagation();
-            // Keep selection active when clicking toolbar controls except selects/color inputs
-            const tag = (e.target as HTMLElement).tagName;
-            if (tag !== 'SELECT' && tag !== 'INPUT' && tag !== 'OPTION') {
-              e.preventDefault();
+      {(() => {
+        if (!showToolbar) return null;
+        const toolbarNode = (
+          <div
+            ref={toolbarRef}
+            style={
+              toolbarMode !== 'inline' && portalPos
+                ? {
+                    position: 'fixed',
+                    left: `${portalPos.left}px`,
+                    maxWidth: `${portalPos.maxWidth}px`,
+                    ...(portalPos.top !== undefined
+                      ? { top: `${portalPos.top}px` }
+                      : {}),
+                    ...(portalPos.bottom !== undefined
+                      ? { bottom: `${portalPos.bottom}px` }
+                      : {}),
+                  }
+                : undefined
             }
-          }}
-        >
-          <select
-            aria-label="Text style"
-            className="h-7 rounded border border-slate-200 bg-white px-1.5 text-xs text-slate-700"
-            value={
-              editor.isActive('heading', { level: 1 })
-                ? 'h1'
-                : editor.isActive('heading', { level: 2 })
-                  ? 'h2'
-                  : editor.isActive('heading', { level: 3 })
-                    ? 'h3'
-                    : 'p'
-            }
-            onChange={(e) => {
-              const v = e.target.value;
-              if (v === 'p') editor.chain().focus().setParagraph().run();
-              else if (v === 'h1')
-                editor.chain().focus().setHeading({ level: 1 }).run();
-              else if (v === 'h2')
-                editor.chain().focus().setHeading({ level: 2 }).run();
-              else if (v === 'h3')
-                editor.chain().focus().setHeading({ level: 3 }).run();
+            className={cn(
+              'z-[9999] flex flex-wrap items-center gap-1 rounded-lg border border-slate-200 bg-white/95 p-1.5 shadow-xl backdrop-blur-xs',
+              toolbarMode === 'inline' && 'relative z-30 mb-2',
+            )}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            onMouseDown={(e) => {
+              e.stopPropagation();
+              // Keep selection active when clicking toolbar controls except selects/color inputs
+              const tag = (e.target as HTMLElement).tagName;
+              if (tag !== 'SELECT' && tag !== 'INPUT' && tag !== 'OPTION') {
+                e.preventDefault();
+              }
             }}
           >
-            <option value="p">Normal</option>
-            <option value="h1">Heading 1</option>
-            <option value="h2">Heading 2</option>
-            <option value="h3">Heading 3</option>
-          </select>
-
-          <select
-            aria-label="Font family"
-            className="h-7 max-w-[110px] rounded border border-slate-200 bg-white px-1.5 text-xs text-slate-700"
-            value={inlineAttrs.fontFamily ?? ''}
-            onChange={(e) =>
-              applyInlineStyle({ fontFamily: e.target.value || null })
-            }
-          >
-            {FONT_FAMILIES.map((f) => (
-              <option key={f.label} value={f.value}>
-                {f.label}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Font size"
-            className="h-7 rounded border border-slate-200 bg-white px-1.5 text-xs text-slate-700"
-            value={inlineAttrs.fontSize ?? ''}
-            onChange={(e) =>
-              applyInlineStyle({ fontSize: e.target.value || null })
-            }
-          >
-            {FONT_SIZES.map((s) => (
-              <option key={s.label} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-
-          <div className="mx-0.5 h-4 w-px bg-slate-200" />
-
-          <button
-            type="button"
-            title="Bold"
-            className={btnCls(editor.isActive('bold'))}
-            onClick={() => editor.chain().focus().toggleBold().run()}
-          >
-            <Bold className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            title="Italic"
-            className={btnCls(editor.isActive('italic'))}
-            onClick={() => editor.chain().focus().toggleItalic().run()}
-          >
-            <Italic className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            title="Underline"
-            className={btnCls(editor.isActive('underline'))}
-            onClick={() => editor.chain().focus().toggleMark('underline').run()}
-          >
-            <UnderlineIcon className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            title="Strikethrough"
-            className={btnCls(editor.isActive('strike'))}
-            onClick={() => editor.chain().focus().toggleStrike().run()}
-          >
-            <Strikethrough className="size-3.5" />
-          </button>
-
-          <div className="mx-0.5 h-4 w-px bg-slate-200" />
-
-          <label
-            title="Text color (selected text)"
-            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded px-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-            onPointerDown={() => {
-              pickingColorRef.current = true;
-              const { from, to } = editor.state.selection;
-              savedSelectionRef.current = { from, to };
-            }}
-          >
-            <span
-              className="border-b-2 px-0.5"
-              style={{ borderColor: inlineAttrs.color || '#0f172a' }}
+            <select
+              aria-label="Text style"
+              className="h-7 rounded border border-slate-200 bg-white px-1.5 text-xs text-slate-700"
+              value={
+                editor.isActive('heading', { level: 1 })
+                  ? 'h1'
+                  : editor.isActive('heading', { level: 2 })
+                    ? 'h2'
+                    : editor.isActive('heading', { level: 3 })
+                      ? 'h3'
+                      : 'p'
+              }
+              onChange={(e) => {
+                const v = e.target.value;
+                if (v === 'p') editor.chain().focus().setParagraph().run();
+                else if (v === 'h1')
+                  editor.chain().focus().setHeading({ level: 1 }).run();
+                else if (v === 'h2')
+                  editor.chain().focus().setHeading({ level: 2 }).run();
+                else if (v === 'h3')
+                  editor.chain().focus().setHeading({ level: 3 }).run();
+              }}
             >
-              A
-            </span>
-            <input
-              type="color"
-              className="size-4 cursor-pointer border-0 bg-transparent p-0"
-              value={inlineAttrs.color || '#0f172a'}
-              onInput={(e) =>
-                applyInlineStyle(
-                  { color: (e.target as HTMLInputElement).value },
-                  true,
-                )
+              <option value="p">Normal</option>
+              <option value="h1">Heading 1</option>
+              <option value="h2">Heading 2</option>
+              <option value="h3">Heading 3</option>
+            </select>
+
+            <select
+              aria-label="Font family"
+              className="h-7 max-w-[110px] rounded border border-slate-200 bg-white px-1.5 text-xs text-slate-700"
+              value={inlineAttrs.fontFamily ?? ''}
+              onChange={(e) =>
+                applyInlineStyle({ fontFamily: e.target.value || null })
               }
-              onChange={(e) => {
-                applyInlineStyle({ color: e.target.value }, true);
-                pickingColorRef.current = false;
-              }}
-              onBlur={() => {
-                pickingColorRef.current = false;
-              }}
-            />
-          </label>
+            >
+              {FONT_FAMILIES.map((f) => (
+                <option key={f.label} value={f.value}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
 
-          <label
-            title="Highlight color (selected text)"
-            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded px-1.5 text-xs text-slate-700 hover:bg-slate-100"
-            onPointerDown={() => {
-              pickingColorRef.current = true;
-              const { from, to } = editor.state.selection;
-              savedSelectionRef.current = { from, to };
-            }}
-          >
-            <Highlighter className="size-3.5" />
-            <input
-              type="color"
-              className="size-4 cursor-pointer border-0 bg-transparent p-0"
-              value={inlineAttrs.backgroundColor || '#fef08a'}
-              onInput={(e) =>
-                applyInlineStyle(
-                  { backgroundColor: (e.target as HTMLInputElement).value },
-                  true,
-                )
+            <select
+              aria-label="Font size"
+              className="h-7 rounded border border-slate-200 bg-white px-1.5 text-xs text-slate-700"
+              value={inlineAttrs.fontSize ?? ''}
+              onChange={(e) =>
+                applyInlineStyle({ fontSize: e.target.value || null })
               }
-              onChange={(e) => {
-                applyInlineStyle({ backgroundColor: e.target.value }, true);
-                pickingColorRef.current = false;
+            >
+              {FONT_SIZES.map((s) => (
+                <option key={s.label} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+
+            <div className="mx-0.5 h-4 w-px bg-slate-200" />
+
+            <button
+              type="button"
+              title="Bold"
+              className={btnCls(editor.isActive('bold'))}
+              onClick={() => editor.chain().focus().toggleBold().run()}
+            >
+              <Bold className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              title="Italic"
+              className={btnCls(editor.isActive('italic'))}
+              onClick={() => editor.chain().focus().toggleItalic().run()}
+            >
+              <Italic className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              title="Underline"
+              className={btnCls(editor.isActive('underline'))}
+              onClick={() =>
+                editor.chain().focus().toggleMark('underline').run()
+              }
+            >
+              <UnderlineIcon className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              title="Strikethrough"
+              className={btnCls(editor.isActive('strike'))}
+              onClick={() => editor.chain().focus().toggleStrike().run()}
+            >
+              <Strikethrough className="size-3.5" />
+            </button>
+
+            <div className="mx-0.5 h-4 w-px bg-slate-200" />
+
+            <label
+              title="Text color (selected text)"
+              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded px-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+              onPointerDown={() => {
+                pickingColorRef.current = true;
+                const { from, to } = editor.state.selection;
+                savedSelectionRef.current = { from, to };
               }}
-              onBlur={() => {
-                pickingColorRef.current = false;
+            >
+              <span
+                className="border-b-2 px-0.5"
+                style={{ borderColor: inlineAttrs.color || '#0f172a' }}
+              >
+                A
+              </span>
+              <input
+                type="color"
+                className="size-4 cursor-pointer border-0 bg-transparent p-0"
+                value={inlineAttrs.color || '#0f172a'}
+                onInput={(e) =>
+                  applyInlineStyle(
+                    { color: (e.target as HTMLInputElement).value },
+                    true,
+                  )
+                }
+                onChange={(e) => {
+                  applyInlineStyle({ color: e.target.value }, true);
+                  pickingColorRef.current = false;
+                }}
+                onBlur={() => {
+                  pickingColorRef.current = false;
+                }}
+              />
+            </label>
+
+            <label
+              title="Highlight color (selected text)"
+              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded px-1.5 text-xs text-slate-700 hover:bg-slate-100"
+              onPointerDown={() => {
+                pickingColorRef.current = true;
+                const { from, to } = editor.state.selection;
+                savedSelectionRef.current = { from, to };
               }}
-            />
-          </label>
+            >
+              <Highlighter className="size-3.5" />
+              <input
+                type="color"
+                className="size-4 cursor-pointer border-0 bg-transparent p-0"
+                value={inlineAttrs.backgroundColor || '#fef08a'}
+                onInput={(e) =>
+                  applyInlineStyle(
+                    { backgroundColor: (e.target as HTMLInputElement).value },
+                    true,
+                  )
+                }
+                onChange={(e) => {
+                  applyInlineStyle({ backgroundColor: e.target.value }, true);
+                  pickingColorRef.current = false;
+                }}
+                onBlur={() => {
+                  pickingColorRef.current = false;
+                }}
+              />
+            </label>
 
-          <div className="mx-0.5 h-4 w-px bg-slate-200" />
+            <div className="mx-0.5 h-4 w-px bg-slate-200" />
 
-          <button
-            type="button"
-            title="Align left"
-            className={btnCls(isAlignActive('left'))}
-            onClick={() => setAlign('left')}
-          >
-            <AlignLeft className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            title="Align center"
-            className={btnCls(isAlignActive('center'))}
-            onClick={() => setAlign('center')}
-          >
-            <AlignCenter className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            title="Align right"
-            className={btnCls(isAlignActive('right'))}
-            onClick={() => setAlign('right')}
-          >
-            <AlignRight className="size-3.5" />
-          </button>
+            <button
+              type="button"
+              title="Align left"
+              className={btnCls(isAlignActive('left'))}
+              onClick={() => setAlign('left')}
+            >
+              <AlignLeft className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              title="Align center"
+              className={btnCls(isAlignActive('center'))}
+              onClick={() => setAlign('center')}
+            >
+              <AlignCenter className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              title="Align right"
+              className={btnCls(isAlignActive('right'))}
+              onClick={() => setAlign('right')}
+            >
+              <AlignRight className="size-3.5" />
+            </button>
 
-          <div className="mx-0.5 h-4 w-px bg-slate-200" />
+            <div className="mx-0.5 h-4 w-px bg-slate-200" />
 
-          <button
-            type="button"
-            title="Bullet list"
-            className={btnCls(editor.isActive('bulletList'))}
-            onClick={() => editor.chain().focus().toggleBulletList().run()}
-          >
-            <List className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            title="Numbered list"
-            className={btnCls(editor.isActive('orderedList'))}
-            onClick={() => editor.chain().focus().toggleOrderedList().run()}
-          >
-            <ListOrdered className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            title="Insert link"
-            className={btnCls(editor.isActive('link'))}
-            onClick={setLink}
-          >
-            <Link2 className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            title="Clear formatting on selection"
-            className={btnCls(false)}
-            onClick={() =>
-              editor.chain().focus().unsetAllMarks().clearNodes().run()
-            }
-          >
-            <Eraser className="size-3.5" />
-          </button>
-        </div>
-      ) : null}
+            <button
+              type="button"
+              title="Bullet list"
+              className={btnCls(editor.isActive('bulletList'))}
+              onClick={() => editor.chain().focus().toggleBulletList().run()}
+            >
+              <List className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              title="Numbered list"
+              className={btnCls(editor.isActive('orderedList'))}
+              onClick={() => editor.chain().focus().toggleOrderedList().run()}
+            >
+              <ListOrdered className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              title="Insert link"
+              className={btnCls(editor.isActive('link'))}
+              onClick={setLink}
+            >
+              <Link2 className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              title="Clear formatting on selection"
+              className={btnCls(false)}
+              onClick={() =>
+                editor.chain().focus().unsetAllMarks().clearNodes().run()
+              }
+            >
+              <Eraser className="size-3.5" />
+            </button>
+          </div>
+        );
+        if (toolbarMode === 'inline') return toolbarNode;
+        if (!portalPos || typeof document === 'undefined') return null;
+        return createPortal(toolbarNode, document.body);
+      })()}
 
       <div
         className={cn(
