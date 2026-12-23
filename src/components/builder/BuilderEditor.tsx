@@ -656,11 +656,31 @@ export function BuilderEditor({ formId }: { formId: string }) {
     });
   };
 
+  const withDefaultResolutions = (
+    items: ImpactFormChange[],
+    existing: Record<string, Record<string, DeletedItemResolution>>,
+  ): Record<string, Record<string, DeletedItemResolution>> => {
+    const next: Record<string, Record<string, DeletedItemResolution>> = {};
+    for (const [fId, map] of Object.entries(existing)) {
+      next[fId] = { ...map };
+    }
+    for (const item of items) {
+      for (const d of item.deletedInChildItems ?? []) {
+        next[item.formId] = next[item.formId] ?? {};
+        if (!next[item.formId][d.itemId]) {
+          next[item.formId][d.itemId] = 'keep_deleted';
+        }
+      }
+    }
+    return next;
+  };
+
   const doRetrySave = async () => {
     if (!form || !draft) return;
     const initialRes = form.pendingPropagation?.deletedItemResolutions ?? {};
-    setDeletedItemResolutions(initialRes);
     const items = computeDraftImpactItems(draft, form, forms, initialRes);
+    const mergedRes = withDefaultResolutions(items, initialRes);
+    setDeletedItemResolutions(mergedRes);
     if (items.length === 0) {
       await confirmSaveDraft();
       return;
@@ -676,10 +696,14 @@ export function BuilderEditor({ formId }: { formId: string }) {
     if (!form || !draft) return;
     dispatch(setAutosaveStatus({ status: 'saving' }));
     try {
+      const resolvedDeletedResolutions = withDefaultResolutions(
+        draftImpactItems,
+        deletedItemResolutions,
+      );
       const pendingPropagation = {
         propagateToDescendants,
         selectedFormIds: propagateToDescendants ? selectedPropagateIds : [],
-        deletedItemResolutions,
+        deletedItemResolutions: resolvedDeletedResolutions,
       };
       let updated: FormRecord;
       try {
@@ -717,7 +741,7 @@ export function BuilderEditor({ formId }: { formId: string }) {
           const nextDraft = applyParentChangesToDescendantContent(
             baseContent,
             parentChangeSet,
-            deletedItemResolutions[dId],
+            resolvedDeletedResolutions[dId],
           );
           const updatedDesc: FormRecord = {
             ...clone(d),
@@ -1421,8 +1445,8 @@ export function BuilderEditor({ formId }: { formId: string }) {
     // If there are unsaved changes, go through Save impact preview first.
     if (!opts?.skipSave && hasUnsavedChanges) {
       const initialRes = form.pendingPropagation?.deletedItemResolutions ?? {};
-      setDeletedItemResolutions(initialRes);
       const items = computeDraftImpactItems(draft, form, forms, initialRes);
+      setDeletedItemResolutions(withDefaultResolutions(items, initialRes));
       setDraftImpactItems(items);
       setPropagateToDescendants(false);
       setSelectedPropagateIds(items.map((i) => i.formId));
