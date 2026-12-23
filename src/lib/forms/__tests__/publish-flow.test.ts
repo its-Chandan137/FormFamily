@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { FormContent, FormRecord, FormVersion, OwnField } from '@/types';
 import {
   applyConflictMerges,
+  findDeletedItemConflicts,
   findPublishKeyConflicts,
-  getPublishedContent,
   publishFormWithPropagation,
   resolveWithContent,
 } from '../index';
@@ -32,6 +32,9 @@ function content(
     ownFields,
     elements: partial.elements ?? [],
     overrides: partial.overrides ?? {},
+    ...(partial.elementOverrides
+      ? { elementOverrides: partial.elementOverrides }
+      : {}),
     locks: partial.locks ?? [],
   };
 }
@@ -311,5 +314,160 @@ describe('publish-flow', () => {
     const snap = c2.versions.find((v) => v.id === 'v_c2_1')!.resolvedSnapshot!;
     const y = snap.items.find((i) => i.kind === 'field' && i.field.key === 'y');
     expect(y && y.kind === 'field' && y.field.locked).toBe(true);
+  });
+
+  it('deleting a section on parent and propagating removes it from child snapshots', () => {
+    const el1 = {
+      id: 'sec_1',
+      type: 'section' as const,
+      insertAfter: '__start__',
+      sectionLabel: 'Header',
+      props: { html: '<p>Keep</p>' },
+    };
+    const el2 = {
+      id: 'sec_2',
+      type: 'section' as const,
+      insertAfter: 'sec_1',
+      sectionLabel: 'Promo',
+      props: { html: '<p>Delete me</p>' },
+    };
+    const rootV1 = content([], { elements: [el1, el2] });
+    const root = form({
+      id: 'root',
+      name: 'Root',
+      slug: 'root',
+      versions: [version('root', 1, rootV1)],
+      publishedVersionId: 'v_root_1',
+      draft: content([], { elements: [el1] }),
+    });
+    const child = form({
+      id: 'child',
+      name: 'Child',
+      slug: 'child',
+      parentFormId: 'root',
+      ancestorVersionPins: { root: 'v_root_1' },
+      versions: [
+        version(
+          'child',
+          1,
+          content([], {
+            elementOverrides: { sec_2: { sectionLabel: 'Child Promo' } },
+          }),
+        ),
+      ],
+      publishedVersionId: 'v_child_1',
+      draft: null,
+    });
+
+    const { updatedForms } = publishFormWithPropagation([root, child], 'root', {
+      propagateToDescendants: true,
+    });
+    const updatedChild = updatedForms.find((f) => f.id === 'child')!;
+    const snap = updatedChild.versions.find(
+      (v) => v.id === 'v_child_1',
+    )!.resolvedSnapshot!;
+    expect(
+      snap.items.some((i) => i.kind === 'element' && i.element.id === 'sec_2'),
+    ).toBe(false);
+    expect(
+      updatedChild.versions.find((v) => v.id === 'v_child_1')!.content
+        .elementOverrides?.sec_2,
+    ).toBeUndefined();
+  });
+
+  it('detects child-deleted sections on parent edit and respects keep_deleted vs restore_and_update', () => {
+    const el1 = {
+      id: 'sec_1',
+      type: 'section' as const,
+      insertAfter: '__start__',
+      sectionLabel: 'Hero',
+      props: { html: '<p>Old Hero</p>' },
+    };
+    const el1Updated = {
+      ...el1,
+      props: { html: '<p>Updated Hero</p>' },
+    };
+    const rootV1 = content([], { elements: [el1] });
+    const root = form({
+      id: 'root',
+      name: 'Root',
+      slug: 'root',
+      versions: [version('root', 1, rootV1)],
+      publishedVersionId: 'v_root_1',
+      draft: content([], { elements: [el1Updated] }),
+    });
+    const child = form({
+      id: 'child',
+      name: 'Child',
+      slug: 'child',
+      parentFormId: 'root',
+      ancestorVersionPins: { root: 'v_root_1' },
+      versions: [
+        version(
+          'child',
+          1,
+          content([], {
+            elementOverrides: { sec_1: { hidden: true } },
+          }),
+        ),
+      ],
+      publishedVersionId: 'v_child_1',
+      draft: content([], {
+        elementOverrides: { sec_1: { hidden: true } },
+      }),
+    });
+
+    const conflicts = findDeletedItemConflicts(
+      [root, child],
+      'root',
+      root.draft!,
+    );
+    expect(conflicts).toEqual([
+      expect.objectContaining({
+        descendantId: 'child',
+        itemId: 'sec_1',
+        kind: 'element',
+        label: 'Hero',
+      }),
+    ]);
+
+    // 1. keep_deleted preserves hidden: true
+    const keepRes = publishFormWithPropagation([root, child], 'root', {
+      propagateToDescendants: true,
+      deletedItemResolutions: { child: { sec_1: 'keep_deleted' } },
+    });
+    const childKept = keepRes.updatedForms.find((f) => f.id === 'child')!;
+    const keptSnap = childKept.versions.find(
+      (v) => v.id === 'v_child_1',
+    )!.resolvedSnapshot!;
+    const keptEl = keptSnap.items.find(
+      (i) => i.kind === 'element' && i.element.id === 'sec_1',
+    );
+    expect(keptEl && keptEl.kind === 'element' && keptEl.element.hidden).toBe(
+      true,
+    );
+
+    // 2. restore_and_update clears hidden: true and applies parent update
+    const restoreRes = publishFormWithPropagation([root, child], 'root', {
+      propagateToDescendants: true,
+      deletedItemResolutions: { child: { sec_1: 'restore_and_update' } },
+    });
+    const childRestored = restoreRes.updatedForms.find(
+      (f) => f.id === 'child',
+    )!;
+    const restoredSnap = childRestored.versions.find(
+      (v) => v.id === 'v_child_1',
+    )!.resolvedSnapshot!;
+    const restoredEl = restoredSnap.items.find(
+      (i) => i.kind === 'element' && i.element.id === 'sec_1',
+    );
+    expect(
+      restoredEl && restoredEl.kind === 'element' && restoredEl.element.hidden,
+    ).toBeFalsy();
+    expect(
+      restoredEl &&
+        restoredEl.kind === 'element' &&
+        (restoredEl.element.props as Record<string, unknown>).html,
+    ).toBe('<p>Updated Hero</p>');
   });
 });

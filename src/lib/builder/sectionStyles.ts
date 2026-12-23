@@ -206,3 +206,71 @@ export function getSectionAppearanceStyle(
 
   return style;
 }
+
+export interface CardBgConfig {
+  bgMode?: 'none' | 'solid' | 'gradient' | 'image';
+  bgColor?: string;
+  bgGradient?: string;
+  bgImageUrl?: string;
+  bgOverlayColor?: string;
+  bgOverlayOpacity?: number;
+}
+
+export function getCardBgAppearance(card: CardBgConfig): {
+  style: CSSProperties;
+  hasCustomBg: boolean;
+  hasBgImage: boolean;
+  overlayColor: string;
+  overlayOpacity: number;
+} {
+  const mode = card.bgMode ?? '';
+  const bgColor = typeof card.bgColor === 'string' ? card.bgColor.trim() : '';
+  const bgGradient =
+    typeof card.bgGradient === 'string' ? card.bgGradient.trim() : '';
+  const bgImageUrl =
+    typeof card.bgImageUrl === 'string' ? card.bgImageUrl.trim() : '';
+
+  const style: CSSProperties = {};
+  let hasCustomBg = false;
+  let hasBgImage = false;
+
+  if (mode === 'gradient' && bgGradient) {
+    style.backgroundImage = bgGradient;
+    hasCustomBg = true;
+  } else if (mode === 'image' && bgImageUrl) {
+    style.backgroundImage = `url(${bgImageUrl})`;
+    style.backgroundSize = 'cover';
+    style.backgroundPosition = 'center';
+    hasCustomBg = true;
+    hasBgImage = true;
+  } else if (mode === 'solid' && bgColor) {
+    style.backgroundColor = bgColor;
+    hasCustomBg = true;
+  } else if (!mode) {
+    if (bgGradient) {
+      style.backgroundImage = bgGradient;
+      hasCustomBg = true;
+    } else if (bgImageUrl) {
+      style.backgroundImage = `url(${bgImageUrl})`;
+      style.backgroundSize = 'cover';
+      style.backgroundPosition = 'center';
+      hasCustomBg = true;
+      hasBgImage = true;
+    } else if (bgColor) {
+      style.backgroundColor = bgColor;
+      hasCustomBg = true;
+    }
+  }
+
+  return {
+    style,
+    hasCustomBg,
+    hasBgImage,
+    overlayColor:
+      typeof card.bgOverlayColor === 'string' && card.bgOverlayColor.trim()
+        ? card.bgOverlayColor
+        : '#0f172a',
+    overlayOpacity:
+      typeof card.bgOverlayOpacity === 'number' ? card.bgOverlayOpacity : 0.45,
+  };
+}

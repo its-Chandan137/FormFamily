@@ -62,9 +62,12 @@ import { formsRepository } from '@/services';
 import { ErrorState } from '@/components/shared/ScreenStates';
 import {
   applyConflictMerges,
+  applyParentChangesToDescendantContent,
   computeImpact,
+  computeParentChangeSet,
   describeResolvedDiff,
   diffResolvedForms,
+  findDeletedItemConflicts,
   findPublishKeyConflicts,
   getDraftResolutionChain,
   getFormStatus,
@@ -76,6 +79,7 @@ import {
   type DescribedChange,
 } from '@/lib/forms';
 import type {
+  DeletedItemResolution,
   ElementType,
   FieldType,
   FormContent,
@@ -413,6 +417,23 @@ export function BuilderEditor({ formId }: { formId: string }) {
   const [selectedPropagateIds, setSelectedPropagateIds] = useState<string[]>(
     [],
   );
+  const [deletedItemResolutions, setDeletedItemResolutions] = useState<
+    Record<string, Record<string, DeletedItemResolution>>
+  >({});
+
+  const handleDeletedItemResolutionChange = (
+    descendantFormId: string,
+    itemId: string,
+    resolution: DeletedItemResolution,
+  ) => {
+    setDeletedItemResolutions((prev) => ({
+      ...prev,
+      [descendantFormId]: {
+        ...(prev[descendantFormId] ?? {}),
+        [itemId]: resolution,
+      },
+    }));
+  };
   const [createChildOpen, setCreateChildOpen] = useState(false);
   const [detachOpen, setDetachOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -445,6 +466,9 @@ export function BuilderEditor({ formId }: { formId: string }) {
         !!form.pendingPropagation?.propagateToDescendants,
       );
       setSelectedPropagateIds(form.pendingPropagation?.selectedFormIds ?? []);
+      setDeletedItemResolutions(
+        form.pendingPropagation?.deletedItemResolutions ?? {},
+      );
     }
   }, [form?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -520,74 +544,36 @@ export function BuilderEditor({ formId }: { formId: string }) {
     content: FormContent,
     sourceForm: FormRecord,
     allForms: FormRecord[],
+    resolutions: Record<
+      string,
+      Record<string, DeletedItemResolution>
+    > = deletedItemResolutions,
   ): ImpactFormChange[] => {
     const descendants = computeImpact(
       allForms as any,
       sourceForm.id,
     ).affectedFormIds;
 
-    const oldPublished = getPublishedContent(sourceForm as any);
-    const changedFieldKeys = new Set<string>();
-    const changedElementIds = new Set<string>();
-    const changedSettingKeys = new Set<string>();
-    const beforeFields = new Map(
-      (oldPublished?.ownFields ?? []).map((f: any) => [f.key, f]),
+    const deletedConflicts = findDeletedItemConflicts(
+      allForms as any,
+      sourceForm.id,
+      content,
     );
-    const afterFields = new Map(
-      (content.ownFields ?? []).map((f: any) => [f.key, f]),
-    );
-    for (const [k, av] of afterFields.entries()) {
-      const bv = beforeFields.get(k);
-      if (bv && JSON.stringify(bv) !== JSON.stringify(av))
-        changedFieldKeys.add(k);
-    }
-    for (const [k] of beforeFields.entries())
-      if (!afterFields.has(k)) changedFieldKeys.add(k);
-    const beforeEls = new Map(
-      (oldPublished?.elements ?? []).map((e: any) => [e.id, e]),
-    );
-    const afterEls = new Map(
-      (content.elements ?? []).map((e: any) => [e.id, e]),
-    );
-    for (const [k, av] of afterEls.entries()) {
-      const bv = beforeEls.get(k);
-      if (bv && JSON.stringify(bv) !== JSON.stringify(av))
-        changedElementIds.add(k);
-    }
-    for (const [k] of beforeEls.entries())
-      if (!afterEls.has(k)) changedElementIds.add(k);
-    const bs = (oldPublished?.settings ?? {}) as Record<string, unknown>;
-    const as = (content.settings ?? {}) as Record<string, unknown>;
-    for (const k of new Set([...Object.keys(bs), ...Object.keys(as)])) {
-      if (JSON.stringify(bs[k]) !== JSON.stringify(as[k]))
-        changedSettingKeys.add(k);
-    }
 
-    const applyParentChanges = (fc: FormContent): FormContent => {
-      const next = clone(fc);
-      if (next.overrides) {
-        for (const key of changedFieldKeys) delete (next.overrides as any)[key];
-      }
-      if (next.elementOverrides) {
-        for (const id of changedElementIds)
-          delete (next.elementOverrides as any)[id];
-      }
-      if (next.settings) {
-        const s = { ...(next.settings as Record<string, unknown>) };
-        let touched = false;
-        for (const k of changedSettingKeys) {
-          if (k in s) {
-            delete (s as any)[k];
-            touched = true;
-          }
-        }
-        if (touched) next.settings = s as any;
-      }
-      return next;
-    };
+    const oldPublished = getPublishedContent(sourceForm as any);
+    const parentChangeSet = computeParentChangeSet(oldPublished, content);
 
     return descendants.map((id) => {
       const f = allForms.find((x) => x.id === id)!;
+      const deletedInChildItems = deletedConflicts
+        .filter((c) => c.descendantId === id)
+        .map(({ itemId, kind, label, childAction, parentAction }) => ({
+          itemId,
+          kind,
+          label,
+          childAction,
+          parentAction,
+        }));
       let changes: DescribedChange[] = [];
       try {
         const simParent = {
@@ -611,16 +597,30 @@ export function BuilderEditor({ formId }: { formId: string }) {
         const simForms = allForms.map((x) => {
           if (x.id === sourceForm.id) return simParent;
           if (descendants.includes(x.id)) {
+            const descRes = resolutions[x.id];
             return {
               ...x,
               ancestorVersionPins: {
                 ...(x.ancestorVersionPins ?? {}),
                 [sourceForm.id]: '__pending__',
               },
-              draft: x.draft ? applyParentChanges(x.draft as any) : x.draft,
+              draft: x.draft
+                ? applyParentChangesToDescendantContent(
+                    x.draft as any,
+                    parentChangeSet,
+                    descRes,
+                  )
+                : x.draft,
               versions: x.versions.map((v: any) =>
                 v.id === x.publishedVersionId
-                  ? { ...v, content: applyParentChanges(v.content) }
+                  ? {
+                      ...v,
+                      content: applyParentChangesToDescendantContent(
+                        v.content,
+                        parentChangeSet,
+                        descRes,
+                      ),
+                    }
                   : v,
               ),
             } as FormRecord;
@@ -647,13 +647,40 @@ export function BuilderEditor({ formId }: { formId: string }) {
       } catch {
         changes = [];
       }
-      return { formId: id, formName: f?.name ?? id, changes };
+      return {
+        formId: id,
+        formName: f?.name ?? id,
+        changes,
+        deletedInChildItems,
+      };
     });
+  };
+
+  const withDefaultResolutions = (
+    items: ImpactFormChange[],
+    existing: Record<string, Record<string, DeletedItemResolution>>,
+  ): Record<string, Record<string, DeletedItemResolution>> => {
+    const next: Record<string, Record<string, DeletedItemResolution>> = {};
+    for (const [fId, map] of Object.entries(existing)) {
+      next[fId] = { ...map };
+    }
+    for (const item of items) {
+      for (const d of item.deletedInChildItems ?? []) {
+        next[item.formId] = next[item.formId] ?? {};
+        if (!next[item.formId][d.itemId]) {
+          next[item.formId][d.itemId] = 'keep_deleted';
+        }
+      }
+    }
+    return next;
   };
 
   const doRetrySave = async () => {
     if (!form || !draft) return;
-    const items = computeDraftImpactItems(draft, form, forms);
+    const initialRes = form.pendingPropagation?.deletedItemResolutions ?? {};
+    const items = computeDraftImpactItems(draft, form, forms, initialRes);
+    const mergedRes = withDefaultResolutions(items, initialRes);
+    setDeletedItemResolutions(mergedRes);
     if (items.length === 0) {
       await confirmSaveDraft();
       return;
@@ -669,15 +696,69 @@ export function BuilderEditor({ formId }: { formId: string }) {
     if (!form || !draft) return;
     dispatch(setAutosaveStatus({ status: 'saving' }));
     try {
+      const resolvedDeletedResolutions = withDefaultResolutions(
+        draftImpactItems,
+        deletedItemResolutions,
+      );
       const pendingPropagation = {
         propagateToDescendants,
         selectedFormIds: propagateToDescendants ? selectedPropagateIds : [],
+        deletedItemResolutions: resolvedDeletedResolutions,
       };
-      const updated = await formsRepository.updateDraft(
-        form.id,
-        draft,
-        pendingPropagation,
+      let updated: FormRecord;
+      try {
+        updated = (await formsRepository.updateDraft(
+          form.id,
+          draft,
+          pendingPropagation,
+        )) as FormRecord;
+      } catch (err: any) {
+        if (err?.message === 'Form not found') {
+          await formsRepository.saveMany(forms as any);
+          updated = (await formsRepository.updateDraft(
+            form.id,
+            draft,
+            pendingPropagation,
+          )) as FormRecord;
+        } else {
+          throw err;
+        }
+      }
+      let latestForms: FormRecord[] = forms.map((f) =>
+        f.id === updated.id ? (updated as FormRecord) : f,
       );
+
+      if (propagateToDescendants && selectedPropagateIds.length > 0) {
+        const oldPublished = getPublishedContent(form as any);
+        const parentChangeSet = computeParentChangeSet(oldPublished, draft);
+
+        const modifiedDescendants: FormRecord[] = [];
+        for (const dId of selectedPropagateIds) {
+          const d = latestForms.find((f) => f.id === dId);
+          if (!d) continue;
+          const baseContent = d.draft ?? getPublishedContent(d as any);
+          if (!baseContent) continue;
+          const nextDraft = applyParentChangesToDescendantContent(
+            baseContent,
+            parentChangeSet,
+            resolvedDeletedResolutions[dId],
+          );
+          const updatedDesc: FormRecord = {
+            ...clone(d),
+            draft: nextDraft,
+            updatedAt: new Date().toISOString(),
+          };
+          modifiedDescendants.push(updatedDesc);
+        }
+        if (modifiedDescendants.length > 0) {
+          await formsRepository.saveMany(modifiedDescendants as any);
+          latestForms = latestForms.map(
+            (f) => modifiedDescendants.find((m) => m.id === f.id) ?? f,
+          );
+          for (const m of modifiedDescendants) dispatch(upsertForm(m as any));
+        }
+      }
+
       dispatch(upsertForm(updated as any));
       lastSavedJson.current = JSON.stringify(draft);
       dispatch(
@@ -693,7 +774,7 @@ export function BuilderEditor({ formId }: { formId: string }) {
       }
       toast.success(
         propagateToDescendants
-          ? 'Draft saved (will apply to selected inheriting forms on publish)'
+          ? 'Draft saved and applied to selected child pages'
           : 'Draft saved',
       );
     } catch (e: any) {
@@ -703,7 +784,11 @@ export function BuilderEditor({ formId }: { formId: string }) {
           error: e?.message || 'Failed to save draft',
         }),
       );
-      toast.error('Failed to save draft');
+      toast.error(
+        e?.message
+          ? `Failed to save draft: ${e.message}`
+          : 'Failed to save draft',
+      );
     }
   };
 
@@ -1359,7 +1444,9 @@ export function BuilderEditor({ formId }: { formId: string }) {
 
     // If there are unsaved changes, go through Save impact preview first.
     if (!opts?.skipSave && hasUnsavedChanges) {
-      const items = computeDraftImpactItems(draft, form, forms);
+      const initialRes = form.pendingPropagation?.deletedItemResolutions ?? {};
+      const items = computeDraftImpactItems(draft, form, forms, initialRes);
+      setDeletedItemResolutions(withDefaultResolutions(items, initialRes));
       setDraftImpactItems(items);
       setPropagateToDescendants(false);
       setSelectedPropagateIds(items.map((i) => i.formId));
@@ -1370,6 +1457,16 @@ export function BuilderEditor({ formId }: { formId: string }) {
 
     // Save draft before publish so publish uses the latest persisted draft.
     const currentForm = opts?.savedForm ?? form;
+    const pendingProp = currentForm.pendingPropagation;
+    const effectivePropagate = pendingProp
+      ? pendingProp.propagateToDescendants
+      : propagateToDescendants;
+    const effectiveSelectedIds = pendingProp
+      ? pendingProp.selectedFormIds
+      : selectedPropagateIds;
+    const effectiveDeletedResolutions =
+      pendingProp?.deletedItemResolutions ?? deletedItemResolutions;
+
     let baseForms = forms;
     if (!opts?.skipSave) {
       // No unsaved changes but may have a saved draft to publish; ensure baseline is synced.
@@ -1381,13 +1478,19 @@ export function BuilderEditor({ formId }: { formId: string }) {
 
     const contentToPublish = clone(draft);
     setPendingContent(contentToPublish);
-    setPropagateToDescendants(false);
+    setPropagateToDescendants(effectivePropagate);
     const found = findPublishKeyConflicts(
       baseForms as any,
       currentForm.id,
       contentToPublish,
     );
     setConflicts(found);
+
+    const deletedConflicts = findDeletedItemConflicts(
+      baseForms as any,
+      currentForm.id,
+      contentToPublish,
+    );
 
     const descendants = computeImpact(
       baseForms as any,
@@ -1396,6 +1499,15 @@ export function BuilderEditor({ formId }: { formId: string }) {
     const items: ImpactFormChange[] = descendants.map((id) => {
       const f = baseForms.find((x) => x.id === id)!;
       const hasKeyConflict = found.some((c) => c.descendantId === id);
+      const deletedInChildItems = deletedConflicts
+        .filter((c) => c.descendantId === id)
+        .map(({ itemId, kind, label, childAction, parentAction }) => ({
+          itemId,
+          kind,
+          label,
+          childAction,
+          parentAction,
+        }));
       let changes: DescribedChange[] = [];
       try {
         // simulate parent published
@@ -1450,32 +1562,51 @@ export function BuilderEditor({ formId }: { formId: string }) {
       } catch {
         changes = [];
       }
-      return { formId: id, formName: f?.name ?? id, changes, hasKeyConflict };
+      return {
+        formId: id,
+        formName: f?.name ?? id,
+        changes,
+        hasKeyConflict,
+        deletedInChildItems,
+      };
     });
     setImpactItems(items);
-    setSelectedPropagateIds(items.map((i) => i.formId));
+    setSelectedPropagateIds(
+      effectiveSelectedIds.length > 0
+        ? effectiveSelectedIds
+        : items.map((i) => i.formId),
+    );
 
     // When coming from Save Draft popup (save+publish), don't show a second popup.
     if (opts?.skipSave) {
       if (found.length > 0) setShowConflict(true);
       else
         await doPublish(contentToPublish, baseForms, {
-          propagateToDescendants,
-          propagateToDescendantIds: propagateToDescendants
-            ? selectedPropagateIds
+          propagateToDescendants: effectivePropagate,
+          propagateToDescendantIds: effectivePropagate
+            ? effectiveSelectedIds
             : undefined,
+          deletedItemResolutions: effectiveDeletedResolutions,
         });
       return;
     }
 
-    // Direct publish (no unsaved changes): publish without impact popup.
+    // Direct publish (no unsaved changes): if there are descendants and the user
+    // hasn't already chosen propagation in pendingPropagation, show the impact dialog
+    // so they can choose whether to apply updates to child pages.
+    if (descendants.length > 0 && !pendingProp?.propagateToDescendants) {
+      setShowImpact(true);
+      return;
+    }
+
     if (found.length > 0) setShowConflict(true);
     else
       await doPublish(contentToPublish, baseForms, {
-        propagateToDescendants,
-        propagateToDescendantIds: propagateToDescendants
-          ? selectedPropagateIds
+        propagateToDescendants: effectivePropagate,
+        propagateToDescendantIds: effectivePropagate
+          ? effectiveSelectedIds
           : undefined,
+        deletedItemResolutions: effectiveDeletedResolutions,
       });
   };
 
@@ -1485,6 +1616,10 @@ export function BuilderEditor({ formId }: { formId: string }) {
     options?: {
       propagateToDescendants?: boolean;
       propagateToDescendantIds?: string[];
+      deletedItemResolutions?: Record<
+        string,
+        Record<string, DeletedItemResolution>
+      >;
     },
   ) => {
     if (!form) return;
@@ -1531,6 +1666,7 @@ export function BuilderEditor({ formId }: { formId: string }) {
         propagateToDescendantIds: propagateToDescendants
           ? selectedPropagateIds
           : undefined,
+        deletedItemResolutions,
       });
   };
 
@@ -1585,6 +1721,10 @@ export function BuilderEditor({ formId }: { formId: string }) {
       for (const f of mergedForms) dispatch(upsertForm(f as any));
       await doPublish(pendingContent, mergedForms as any, {
         propagateToDescendants,
+        propagateToDescendantIds: propagateToDescendants
+          ? selectedPropagateIds
+          : undefined,
+        deletedItemResolutions,
       });
     } catch (e: any) {
       toast.error(e?.message || 'Failed to merge conflicts');
@@ -1956,6 +2096,8 @@ export function BuilderEditor({ formId }: { formId: string }) {
         }}
         selectedFormIds={selectedPropagateIds}
         onSelectedFormIdsChange={setSelectedPropagateIds}
+        deletedItemResolutions={deletedItemResolutions}
+        onDeletedItemResolutionChange={handleDeletedItemResolutionChange}
         onContinue={onImpactContinue}
         onCancel={() => {
           setShowImpact(false);
@@ -1975,6 +2117,8 @@ export function BuilderEditor({ formId }: { formId: string }) {
         }}
         selectedFormIds={selectedPropagateIds}
         onSelectedFormIdsChange={setSelectedPropagateIds}
+        deletedItemResolutions={deletedItemResolutions}
+        onDeletedItemResolutionChange={handleDeletedItemResolutionChange}
         onContinue={() => void confirmSaveDraft()}
         onCancel={() => setShowDraftImpact(false)}
       />

@@ -27,7 +27,16 @@ export function getAncestorChain(
         null)
       : null;
     const published = getPublishedContent(ancestor);
+    const draftPropagatedToChild =
+      Boolean(options?.allowAncestorDraftFallback) &&
+      Boolean(ancestor.draft) &&
+      Boolean(ancestor.pendingPropagation?.propagateToDescendants) &&
+      ((ancestor.pendingPropagation?.selectedFormIds?.length ?? 0) === 0 ||
+        Boolean(
+          ancestor.pendingPropagation?.selectedFormIds?.includes(formId),
+        ));
     const content =
+      (draftPropagatedToChild ? ancestor.draft : null) ??
       pinned ??
       published ??
       (options?.allowAncestorDraftFallback ? (ancestor.draft ?? null) : null);

@@ -169,6 +169,8 @@ export interface FormVersion {
   publishedAt: Date | string | null;
 }
 
+export type DeletedItemResolution = 'keep_deleted' | 'restore_and_update';
+
 /** Part 2 in-memory/store form record. */
 export interface FormRecord extends Form {
   versions: FormVersion[];
@@ -178,6 +180,10 @@ export interface FormRecord extends Form {
   pendingPropagation?: {
     propagateToDescendants: boolean;
     selectedFormIds: string[];
+    deletedItemResolutions?: Record<
+      string,
+      Record<string, DeletedItemResolution>
+    >;
   } | null;
   /**
    * Pinned ancestor published versions for stable inheritance resolution.

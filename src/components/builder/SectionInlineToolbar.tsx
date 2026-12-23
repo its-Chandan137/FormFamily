@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { nanoid } from 'nanoid';
 import {
   ArrowDown,
@@ -30,7 +31,7 @@ import {
   SECTION_REGISTRY,
 } from '@/lib/builder/sections';
 import { GRADIENT_PRESETS } from '@/lib/builder/sectionStyles';
-import { cn } from '@/lib/utils';
+import { cn, readFileAsDataUrl } from '@/lib/utils';
 
 interface SectionInlineToolbarProps {
   element: LayoutElement;
@@ -69,6 +70,52 @@ export function SectionInlineToolbar({
   const [gradStart, setGradStart] = useState('#252b69');
   const [gradEnd, setGradEnd] = useState('#10165e');
   const [gradAngle, setGradAngle] = useState(135);
+  const bgTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const bgPopoverRef = useRef<HTMLDivElement | null>(null);
+  const [bgCoords, setBgCoords] = useState<{
+    top: number;
+    left: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!bgOpen) return;
+    const updatePosition = () => {
+      const rect = bgTriggerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const popW = Math.min(288, window.innerWidth - 24);
+      const popH = 260;
+      const left = Math.max(
+        12,
+        Math.min(window.innerWidth - popW - 12, rect.right - popW),
+      );
+      const fitsBelow = rect.bottom + 8 + popH < window.innerHeight - 12;
+      const top = fitsBelow
+        ? rect.bottom + 8
+        : Math.max(12, rect.top - popH - 8);
+      setBgCoords({ top, left });
+    };
+    updatePosition();
+
+    const onDocPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (
+        bgTriggerRef.current?.contains(target) ||
+        bgPopoverRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setBgOpen(false);
+    };
+
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    window.addEventListener('pointerdown', onDocPointerDown);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+      window.removeEventListener('pointerdown', onDocPointerDown);
+    };
+  }, [bgOpen]);
 
   const category = getCategoryForElementType(element.type);
   const props = element.props ?? {};
@@ -223,28 +270,16 @@ export function SectionInlineToolbar({
   };
 
   const handleUploadPicture = (file: File | undefined) => {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        addFreeformImage(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    readFileAsDataUrl(file, addFreeformImage);
   };
 
   const handleUploadBgImage = (file: File | undefined) => {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        onUpdateProps({
-          sectionBgMode: 'image',
-          sectionBgImageUrl: reader.result,
-        });
-      }
-    };
-    reader.readAsDataURL(file);
+    readFileAsDataUrl(file, (dataUrl) => {
+      onUpdateProps({
+        sectionBgMode: 'image',
+        sectionBgImageUrl: dataUrl,
+      });
+    });
   };
 
   const themeSwatches = Array.from(
@@ -351,6 +386,7 @@ export function SectionInlineToolbar({
             {/* Background Popover Trigger */}
             <div className="relative">
               <button
+                ref={bgTriggerRef}
                 type="button"
                 onClick={() => setBgOpen((v) => !v)}
                 className={cn(
@@ -364,251 +400,270 @@ export function SectionInlineToolbar({
                 Background
               </button>
 
-              {bgOpen ? (
-                <div className="absolute top-9 right-0 z-40 w-72 max-w-[calc(100vw-2rem)] space-y-3 rounded-xl border border-slate-200 bg-white p-3 shadow-xl sm:right-auto sm:left-0">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-800">
-                      Section Background
-                    </span>
-                    <button
-                      type="button"
-                      className="text-[11px] text-slate-500 hover:text-slate-800"
-                      onClick={() => setBgOpen(false)}
+              {bgOpen && bgCoords && typeof document !== 'undefined'
+                ? createPortal(
+                    <div
+                      ref={bgPopoverRef}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                      style={{
+                        position: 'fixed',
+                        top: `${bgCoords.top}px`,
+                        left: `${bgCoords.left}px`,
+                        width: '288px',
+                        maxWidth: 'calc(100vw - 24px)',
+                      }}
+                      className="z-[9999] space-y-3 rounded-xl border border-slate-200 bg-white p-3 shadow-2xl"
                     >
-                      Done
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-4 gap-1 rounded-lg bg-slate-100 p-0.5 text-[11px]">
-                    {(
-                      [
-                        { id: 'none', label: 'Default' },
-                        { id: 'solid', label: 'Color' },
-                        { id: 'gradient', label: 'Gradient' },
-                        { id: 'image', label: 'Image' },
-                      ] as const
-                    ).map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => {
-                          if (m.id === 'none') {
-                            onUpdateProps({
-                              sectionBgMode: 'none',
-                              sectionBgColor: '',
-                              sectionBgGradient: '',
-                              sectionBgImageUrl: '',
-                            });
-                          } else {
-                            onUpdateProps({ sectionBgMode: m.id });
-                          }
-                        }}
-                        className={cn(
-                          'rounded-md py-1 font-medium',
-                          bgMode === m.id
-                            ? 'bg-white text-[#2563EB] shadow-xs'
-                            : 'text-slate-600',
-                        )}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {bgMode === 'solid' ? (
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap gap-1.5">
-                        {themeSwatches.map((hex) => (
-                          <button
-                            key={hex}
-                            type="button"
-                            onClick={() =>
-                              onUpdateProps({
-                                sectionBgMode: 'solid',
-                                sectionBgColor: hex,
-                              })
-                            }
-                            style={{ backgroundColor: hex }}
-                            className={cn(
-                              'size-6 rounded-full border border-slate-300',
-                              bgColor === hex && 'ring-2 ring-[#2563EB]',
-                            )}
-                            title={hex}
-                          />
-                        ))}
-                        <input
-                          type="color"
-                          value={bgColor || '#ffffff'}
-                          onChange={(e) =>
-                            onUpdateProps(
-                              {
-                                sectionBgMode: 'solid',
-                                sectionBgColor: e.target.value,
-                              },
-                              `el.${element.id}.bgColor`,
-                            )
-                          }
-                          className="size-6 cursor-pointer rounded border-0 bg-transparent p-0"
-                        />
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-slate-800">
+                          Section Background
+                        </span>
+                        <button
+                          type="button"
+                          className="text-[11px] text-slate-500 hover:text-slate-800"
+                          onClick={() => setBgOpen(false)}
+                        >
+                          Done
+                        </button>
                       </div>
-                    </div>
-                  ) : null}
 
-                  {bgMode === 'gradient' ? (
-                    <div className="space-y-2.5">
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {GRADIENT_PRESETS.map((g) => (
+                      <div className="grid grid-cols-4 gap-1 rounded-lg bg-slate-100 p-0.5 text-[11px]">
+                        {(
+                          [
+                            { id: 'none', label: 'Default' },
+                            { id: 'solid', label: 'Color' },
+                            { id: 'gradient', label: 'Gradient' },
+                            { id: 'image', label: 'Image' },
+                          ] as const
+                        ).map((m) => (
                           <button
-                            key={g.label}
+                            key={m.id}
                             type="button"
-                            onClick={() =>
-                              onUpdateProps({
-                                sectionBgMode: 'gradient',
-                                sectionBgGradient: g.value,
-                              })
-                            }
-                            style={{ backgroundImage: g.value }}
-                            className="h-8 rounded-md border border-slate-200 text-[10px] font-medium text-white shadow-xs"
-                            title={g.label}
+                            onClick={() => {
+                              if (m.id === 'none') {
+                                onUpdateProps({
+                                  sectionBgMode: 'none',
+                                  sectionBgColor: '',
+                                  sectionBgGradient: '',
+                                  sectionBgImageUrl: '',
+                                });
+                              } else {
+                                onUpdateProps({ sectionBgMode: m.id });
+                              }
+                            }}
+                            className={cn(
+                              'rounded-md py-1 font-medium',
+                              bgMode === m.id
+                                ? 'bg-white text-[#2563EB] shadow-xs'
+                                : 'text-slate-600',
+                            )}
                           >
-                            <span className="drop-shadow-xs">{g.label}</span>
+                            {m.label}
                           </button>
                         ))}
                       </div>
-                      <div className="flex items-center gap-2 text-[11px]">
-                        <label className="flex items-center gap-1">
-                          From
-                          <input
-                            type="color"
-                            value={gradStart}
-                            onChange={(e) => {
-                              const c = e.target.value;
-                              setGradStart(c);
-                              onUpdateProps({
-                                sectionBgMode: 'gradient',
-                                sectionBgGradient: `linear-gradient(${gradAngle}deg, ${c} 0%, ${gradEnd} 100%)`,
-                              });
-                            }}
-                          />
-                        </label>
-                        <label className="flex items-center gap-1">
-                          To
-                          <input
-                            type="color"
-                            value={gradEnd}
-                            onChange={(e) => {
-                              const c = e.target.value;
-                              setGradEnd(c);
-                              onUpdateProps({
-                                sectionBgMode: 'gradient',
-                                sectionBgGradient: `linear-gradient(${gradAngle}deg, ${gradStart} 0%, ${c} 100%)`,
-                              });
-                            }}
-                          />
-                        </label>
-                        <input
-                          type="range"
-                          min={0}
-                          max={360}
-                          value={gradAngle}
-                          onChange={(e) => {
-                            const ang = Number(e.target.value);
-                            setGradAngle(ang);
-                            onUpdateProps({
-                              sectionBgMode: 'gradient',
-                              sectionBgGradient: `linear-gradient(${ang}deg, ${gradStart} 0%, ${gradEnd} 100%)`,
-                            });
-                          }}
-                          className="w-20"
-                          title="Gradient angle"
-                        />
-                      </div>
-                    </div>
-                  ) : null}
 
-                  {bgMode === 'image' ? (
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-1.5">
-                        <label className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100">
-                          <ImagePlus className="size-3.5" />
-                          Upload
-                          <input
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={(e) =>
-                              handleUploadBgImage(e.target.files?.[0])
-                            }
-                          />
-                        </label>
-                        <input
-                          type="url"
-                          placeholder="or paste image URL..."
-                          value={bgImageUrl}
-                          onChange={(e) =>
-                            onUpdateProps({
-                              sectionBgMode: 'image',
-                              sectionBgImageUrl: e.target.value,
-                            })
-                          }
-                          className="h-7 min-w-0 flex-1 rounded-md border border-slate-200 px-2 text-[11px]"
-                        />
-                      </div>
-                      <div className="flex items-center justify-between gap-2 text-[11px]">
-                        <label className="flex shrink-0 items-center gap-1">
-                          Overlay
-                          <input
-                            type="color"
-                            value={bgOverlayColor}
-                            onChange={(e) =>
-                              onUpdateProps({
-                                sectionBgOverlayColor: e.target.value,
-                              })
-                            }
-                          />
-                        </label>
-                        <label className="flex min-w-0 flex-1 items-center gap-1.5">
-                          <span className="shrink-0">Opacity</span>
+                      {bgMode === 'solid' ? (
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap gap-1.5">
+                            {themeSwatches.map((hex) => (
+                              <button
+                                key={hex}
+                                type="button"
+                                onClick={() =>
+                                  onUpdateProps({
+                                    sectionBgMode: 'solid',
+                                    sectionBgColor: hex,
+                                  })
+                                }
+                                style={{ backgroundColor: hex }}
+                                className={cn(
+                                  'size-6 rounded-full border border-slate-300',
+                                  bgColor === hex && 'ring-2 ring-[#2563EB]',
+                                )}
+                                title={hex}
+                              />
+                            ))}
+                            <input
+                              type="color"
+                              value={bgColor || '#ffffff'}
+                              onChange={(e) =>
+                                onUpdateProps(
+                                  {
+                                    sectionBgMode: 'solid',
+                                    sectionBgColor: e.target.value,
+                                  },
+                                  `el.${element.id}.bgColor`,
+                                )
+                              }
+                              className="size-6 cursor-pointer rounded border-0 bg-transparent p-0"
+                            />
+                          </div>
+                        </div>
+                      ) : null}
+
+                      {bgMode === 'gradient' ? (
+                        <div className="space-y-2.5">
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {GRADIENT_PRESETS.map((g) => (
+                              <button
+                                key={g.label}
+                                type="button"
+                                onClick={() =>
+                                  onUpdateProps({
+                                    sectionBgMode: 'gradient',
+                                    sectionBgGradient: g.value,
+                                  })
+                                }
+                                style={{ backgroundImage: g.value }}
+                                className="h-8 rounded-md border border-slate-200 text-[10px] font-medium text-white shadow-xs"
+                                title={g.label}
+                              >
+                                <span className="drop-shadow-xs">
+                                  {g.label}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                          <div className="flex items-center gap-2 text-[11px]">
+                            <label className="flex items-center gap-1">
+                              From
+                              <input
+                                type="color"
+                                value={gradStart}
+                                onChange={(e) => {
+                                  const c = e.target.value;
+                                  setGradStart(c);
+                                  onUpdateProps({
+                                    sectionBgMode: 'gradient',
+                                    sectionBgGradient: `linear-gradient(${gradAngle}deg, ${c} 0%, ${gradEnd} 100%)`,
+                                  });
+                                }}
+                              />
+                            </label>
+                            <label className="flex items-center gap-1">
+                              To
+                              <input
+                                type="color"
+                                value={gradEnd}
+                                onChange={(e) => {
+                                  const c = e.target.value;
+                                  setGradEnd(c);
+                                  onUpdateProps({
+                                    sectionBgMode: 'gradient',
+                                    sectionBgGradient: `linear-gradient(${gradAngle}deg, ${gradStart} 0%, ${c} 100%)`,
+                                  });
+                                }}
+                              />
+                            </label>
+                            <input
+                              type="range"
+                              min={0}
+                              max={360}
+                              value={gradAngle}
+                              onChange={(e) => {
+                                const ang = Number(e.target.value);
+                                setGradAngle(ang);
+                                onUpdateProps({
+                                  sectionBgMode: 'gradient',
+                                  sectionBgGradient: `linear-gradient(${ang}deg, ${gradStart} 0%, ${gradEnd} 100%)`,
+                                });
+                              }}
+                              className="w-20"
+                              title="Gradient angle"
+                            />
+                          </div>
+                        </div>
+                      ) : null}
+
+                      {bgMode === 'image' ? (
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-1.5">
+                            <label className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100">
+                              <ImagePlus className="size-3.5" />
+                              Upload
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={(e) =>
+                                  handleUploadBgImage(e.target.files?.[0])
+                                }
+                              />
+                            </label>
+                            <input
+                              type="url"
+                              placeholder="or paste image URL..."
+                              value={bgImageUrl}
+                              onChange={(e) =>
+                                onUpdateProps({
+                                  sectionBgMode: 'image',
+                                  sectionBgImageUrl: e.target.value,
+                                })
+                              }
+                              className="h-7 min-w-0 flex-1 rounded-md border border-slate-200 px-2 text-[11px]"
+                            />
+                          </div>
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <label className="flex shrink-0 items-center gap-1">
+                              Overlay
+                              <input
+                                type="color"
+                                value={bgOverlayColor}
+                                onChange={(e) =>
+                                  onUpdateProps({
+                                    sectionBgOverlayColor: e.target.value,
+                                  })
+                                }
+                              />
+                            </label>
+                            <label className="flex min-w-0 flex-1 items-center gap-1.5">
+                              <span className="shrink-0">Opacity</span>
+                              <input
+                                type="range"
+                                min={0}
+                                max={0.95}
+                                step={0.05}
+                                value={bgOverlayOpacity}
+                                onChange={(e) =>
+                                  onUpdateProps({
+                                    sectionBgOverlayOpacity: Number(
+                                      e.target.value,
+                                    ),
+                                  })
+                                }
+                                className="w-full min-w-0"
+                              />
+                            </label>
+                          </div>
+                        </div>
+                      ) : null}
+
+                      <div className="border-t border-slate-100 pt-2">
+                        <label className="flex items-center justify-between gap-2 text-[11px] text-slate-600">
+                          <span>
+                            Min height ({minHeight ? `${minHeight}px` : 'auto'})
+                          </span>
                           <input
                             type="range"
                             min={0}
-                            max={0.95}
-                            step={0.05}
-                            value={bgOverlayOpacity}
+                            max={640}
+                            step={40}
+                            value={minHeight}
                             onChange={(e) =>
                               onUpdateProps({
-                                sectionBgOverlayOpacity: Number(e.target.value),
+                                sectionMinHeight: Number(e.target.value),
                               })
                             }
-                            className="w-full min-w-0"
+                            className="w-28"
                           />
                         </label>
                       </div>
-                    </div>
-                  ) : null}
-
-                  <div className="border-t border-slate-100 pt-2">
-                    <label className="flex items-center justify-between gap-2 text-[11px] text-slate-600">
-                      <span>
-                        Min height ({minHeight ? `${minHeight}px` : 'auto'})
-                      </span>
-                      <input
-                        type="range"
-                        min={0}
-                        max={640}
-                        step={40}
-                        value={minHeight}
-                        onChange={(e) =>
-                          onUpdateProps({
-                            sectionMinHeight: Number(e.target.value),
-                          })
-                        }
-                        className="w-28"
-                      />
-                    </label>
-                  </div>
-                </div>
-              ) : null}
+                    </div>,
+                    document.body,
+                  )
+                : null}
             </div>
           </>
         ) : null}

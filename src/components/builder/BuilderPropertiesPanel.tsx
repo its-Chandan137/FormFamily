@@ -26,14 +26,7 @@ import type {
   VisibilityCondition,
 } from '@/types';
 
-function readImageAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ''));
-    reader.onerror = () => reject(new Error('Failed to read image'));
-    reader.readAsDataURL(file);
-  });
-}
+import { readFileAsDataUrlAsync } from '@/lib/utils';
 
 function friendlyTypeLabel(type: string) {
   const map: Record<string, string> = {
@@ -896,7 +889,7 @@ function OwnElementProperties({
                     onChange={async (e: ChangeEvent<HTMLInputElement>) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
-                      const dataUrl = await readImageAsDataUrl(file);
+                      const dataUrl = await readFileAsDataUrlAsync(file);
                       onUpdate({ props: { ...element.props, src: dataUrl } });
                       e.target.value = '';
                     }}
@@ -1410,7 +1403,7 @@ function InheritedProperties({
                     onChange={async (e: ChangeEvent<HTMLInputElement>) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
-                      const dataUrl = await readImageAsDataUrl(file);
+                      const dataUrl = await readFileAsDataUrlAsync(file);
                       onSetElementOverride(id, { src: dataUrl });
                       e.target.value = '';
                     }}
